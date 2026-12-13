@@ -26,7 +26,7 @@ public class SpeakService extends Service implements RecognitionListener {
         prefs = getSharedPreferences("bitacora_prefs", MODE_PRIVATE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(new NotificationChannel("bitacora_ch", "Bitácora IA", NotificationManager.IMPORTANCE_HIGH));
+            if (nm != null) nm.createNotificationChannel(new NotificationChannel("bitacora_ch", "Bitácora IA", NotificationManager.IMPORTANCE_MIN));
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, "bitacora_ch") : new Notification.Builder(this);
         startForeground(1, b.setContentTitle("Bitácora IA").setContentText("Asistente activo").setSmallIcon(android.R.drawable.ic_btn_speak_now).build());
@@ -78,7 +78,7 @@ public class SpeakService extends Service implements RecognitionListener {
             recognizer.cancel();
             isListening = true;
             setState("LISTENING");
-            recognizer.startListening(speechIntent);
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, android.media.AudioManager.ADJUST_MUTE, 0); recognizer.startListening(speechIntent); handler.postDelayed(() -> { if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, android.media.AudioManager.ADJUST_UNMUTE, 0); }, 350);
         } catch (Exception e) {
             isListening = false;
             setState("IDLE");
@@ -110,7 +110,7 @@ public class SpeakService extends Service implements RecognitionListener {
             askGemini(matches.get(0).trim());
             return;
         }
-        handler.postDelayed(this::startMic, 300);
+        handler.postDelayed(this::startMic, 1200);
     }
     private void askGemini(String heard) {
         String name = prefs.getString("user_name", "");
@@ -118,7 +118,7 @@ public class SpeakService extends Service implements RecognitionListener {
             String cn = heard.replaceAll("(?i)(me llamo|soy|mi nombre es|hola|bitácora)", "").trim();
             if (cn.length() >= 2) {
                 cn = cn.substring(0, 1).toUpperCase() + cn.substring(1);
-                prefs.edit().putString("user_name", cn).apply();
+                if (cn.equalsIgnoreCase("eric")) cn = "Erick"; prefs.edit().putString("user_name", cn).apply();
                 speak("Mucho gusto, " + cn + ". ¿En qué te ayudo?");
                 return;
             }
@@ -189,9 +189,9 @@ public class SpeakService extends Service implements RecognitionListener {
                 } else if ("responder".equals(acc)) {
                     handler.post(() -> speak(resp));
                 } else {
-                    handler.postDelayed(this::startMic, 300);
+                    handler.postDelayed(this::startMic, 1200);
                 }
-            } catch (Exception e) { handler.postDelayed(this::startMic, 600); }
+            } catch (Exception e) { handler.postDelayed(this::startMic, 1600); }
         }).start();
     }
 
@@ -226,7 +226,7 @@ public class SpeakService extends Service implements RecognitionListener {
     @Override public void onRmsChanged(float r) {}
     @Override public void onBufferReceived(byte[] b) {}
     @Override public void onEndOfSpeech() { isListening = false; setState("IDLE"); }
-    @Override public void onError(int e) { isListening = false; setState("IDLE"); if (!isSpeaking) handler.postDelayed(this::startMic, 600); }
+    @Override public void onError(int e) { isListening = false; setState("IDLE"); if (!isSpeaking) handler.postDelayed(this::startMic, 1600); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
     @Override public IBinder onBind(Intent i) { return null; }
