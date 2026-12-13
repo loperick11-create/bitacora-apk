@@ -58,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v14.0");
+        title.setText("Bitácora IA • v15.0");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -273,9 +273,7 @@ public class MainActivity extends Activity implements RecognitionListener {
 
                 String base = new String(Base64.decode(URL_B64, Base64.DEFAULT), "UTF-8");
                 String k = "__SECRET_KEY__".trim();
-                String finalUrl = k.startsWith("AIza") ? (base + "?key=" + k) : base;
-                HttpURLConnection c = (HttpURLConnection) new URL(finalUrl).openConnection();
-                if (!k.startsWith("AIza")) c.setRequestProperty("x-goog-api-key", k);
+                HttpURLConnection c = (HttpURLConnection) new URL(base + k).openConnection();
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 c.setRequestProperty("Referer", "https://surge.sh");
