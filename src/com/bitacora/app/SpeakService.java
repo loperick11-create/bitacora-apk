@@ -29,7 +29,7 @@ public class SpeakService extends Service implements RecognitionListener {
             if (nm != null) nm.createNotificationChannel(new NotificationChannel("bitacora_ch", "Bitácora IA", NotificationManager.IMPORTANCE_LOW));
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, "bitacora_ch") : new Notification.Builder(this);
-        startForeground(1, b.setContentTitle("Bitácora IA").setContentText("En guardia").setSmallIcon(android.R.drawable.ic_btn_speak_now).build());
+        handler.postDelayed(watchdog, 4000); startForeground(1, b.setContentTitle("Bitácora IA").setContentText("En guardia").setSmallIcon(android.R.drawable.ic_btn_speak_now).build());
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
@@ -40,7 +40,7 @@ public class SpeakService extends Service implements RecognitionListener {
                     @Override public void onError(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 700); }
                 });
                 String name = prefs.getString("user_name", "");
-                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 punto 1 lista.");
+                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 punto 2 blindada.");
             }
         });
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -56,14 +56,30 @@ public class SpeakService extends Service implements RecognitionListener {
             int taskId = intent.getIntExtra("TASK_ID", -1);
             if (taskId != -1) removeTaskById(taskId);
             speak(intent.getStringExtra("SPEAK_ALERT"));
-        } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; stopMic(); startMic(); } else if (!isSpeaking && !isListening) startMic();
+        } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; stopMic(); startMic(); } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; isListening = false; startMic(); } else if (!isSpeaking && !isListening) startMic();
         return START_STICKY;
     }
 
+    private long lastListenTs = 0;
+    private Runnable watchdog = new Runnable() {
+        @Override public void run() {
+            if (!isSpeaking && (!isListening || System.currentTimeMillis() - lastListenTs > 8000)) {
+                isListening = false;
+                startMic();
+            }
+            handler.postDelayed(this, 4000);
+        }
+    };
     private void startMic() {
-        if (isSpeaking || isListening || recognizer == null) return;
-        try { isListening = true; recognizer.startListening(speechIntent); }
-        catch (Exception e) { isListening = false; handler.postDelayed(this::startMic, 1000); }
+        if (isSpeaking) return;
+        try {
+            if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) {} }
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(this);
+            isListening = true;
+            lastListenTs = System.currentTimeMillis();
+            recognizer.startListening(speechIntent);
+        } catch (Exception e) { isListening = false; handler.postDelayed(this::startMic, 1000); }
     }
 
     private void stopMic() {
