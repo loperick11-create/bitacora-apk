@@ -11,8 +11,8 @@ jobs:
           java-version: '17'
       - name: Compile & Sign APK
         run: |
-          SDK="$ANDROID_HOME/platforms/android-33/android.jar"
-          BT="$ANDROID_HOME/build-tools/33.0.2"
+          SDK=$(ls -d "$ANDROID_HOME/platforms/android-"* | tail -n 1)/android.jar
+          BT=$(ls -d "$ANDROID_HOME/build-tools/"* | tail -n 1)
           mkdir -p build
           "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml --java build
           javac --release 11 -cp "$SDK" -d build src/com/bitacora/app/*.java
