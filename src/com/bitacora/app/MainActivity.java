@@ -26,7 +26,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     private Intent speechIntent;
     private TextToSpeech tts;
     private Handler handler = new Handler(Looper.getMainLooper());
-    private boolean guardActive = false, isSpeaking = false;
+    private boolean guardActive = false, isSpeaking = false, awaitingCmd = false;
 
     private Runnable ticker = new Runnable() {
         @Override public void run() { refreshList(); handler.postDelayed(this, 1000); }
@@ -43,7 +43,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v7.0");
+        title.setText("Bitácora IA • v7.1");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -128,7 +128,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (guardActive) { Intent bg = new Intent(this, SpeakService.class); if (Build.VERSION.SDK_INT >= 26) startForegroundService(bg); else startService(bg);
             String name = prefs.getString("user_name", "");
             if (name.isEmpty()) speak("Hola, soy Bitácora. ¿Cómo te llamas?");
-            else { setBtn("👂 DI \"BITÁCORA\"...", "#0077B6"); listenNow(); }
+            else { setBtn(awaitingCmd ? "🔴 TE ESCUCHO..." : "👂 DI \"BITÁCORA\"...", awaitingCmd ? "#D90429" : "#0077B6"); listenNow(); }
         } else {
             try { recognizer.cancel(); } catch (Exception ignored) {}
             setBtn("🎙️ ACTIVAR GUARDIA", "#1C7C54");
@@ -145,7 +145,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0);
             recognizer.cancel();
-            setBtn("👂 DI \"BITÁCORA\"...", "#0077B6");
+            setBtn(awaitingCmd ? "🔴 TE ESCUCHO..." : "👂 DI \"BITÁCORA\"...", awaitingCmd ? "#D90429" : "#0077B6");
             recognizer.startListening(speechIntent);
             handler.postDelayed(() -> { if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0); }, 250);
         } catch (Exception e) { handler.postDelayed(this::listenNow, 400); }
@@ -169,11 +169,13 @@ public class MainActivity extends Activity implements RecognitionListener {
             String heard = m.get(0).trim();
             String low = heard.toLowerCase();
             boolean hasName = !prefs.getString("user_name", "").isEmpty();
-            if (!hasName || low.contains("bitácora") || low.contains("bitacora")) {
+            if (!hasName || awaitingCmd || low.contains("bitácora") || low.contains("bitacora")) {
                 String cleanCmd = heard.replaceAll("(?i)bit[áa]cora[,.:;\\s]*", "").trim();
                 if (cleanCmd.isEmpty() && hasName) {
+                    awaitingCmd = true;
                     speak("Dime, " + prefs.getString("user_name", "") + ".");
                 } else {
+                    awaitingCmd = false;
                     setBtn("⏳ PENSANDO...", "#2B2D42");
                     replyTxt.setText("Tú: " + (cleanCmd.isEmpty() ? heard : cleanCmd));
                     askGemini(cleanCmd.isEmpty() ? heard : cleanCmd);
