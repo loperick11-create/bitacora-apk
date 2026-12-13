@@ -40,7 +40,7 @@ public class SpeakService extends Service implements RecognitionListener {
                     @Override public void onError(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 700); }
                 });
                 String name = prefs.getString("user_name", "");
-                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 activa.");
+                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 punto 1 lista.");
             }
         });
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -56,7 +56,7 @@ public class SpeakService extends Service implements RecognitionListener {
             int taskId = intent.getIntExtra("TASK_ID", -1);
             if (taskId != -1) removeTaskById(taskId);
             speak(intent.getStringExtra("SPEAK_ALERT"));
-        } else if (!isSpeaking && !isListening) startMic();
+        } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; stopMic(); startMic(); } else if (!isSpeaking && !isListening) startMic();
         return START_STICKY;
     }
 
@@ -142,13 +142,13 @@ public class SpeakService extends Service implements RecognitionListener {
                     if (arr != null) {
                         for (int i = 0; i < arr.length(); i++) {
                             JSONObject it = arr.getJSONObject(i);
-                            String t = it.optString("texto", "").trim();
+                            String t = it.optString("texto", "").trim(); String av = it.optString("aviso", "Oye " + name + ", acuérdate de " + t).trim();
                             long seg = it.optLong("segundos", 0);
                             if (!t.isEmpty()) {
                                 int id = (int) (System.currentTimeMillis() % 1000000) + i;
                                 long due = seg > 0 ? System.currentTimeMillis() + (seg * 1000L) : 0;
                                 tasks.put(new JSONObject().put("id", id).put("text", t).put("due_ms", due));
-                                if (seg > 0) scheduleAlarm(id, name + ", es momento de: " + t, seg);
+                                if (seg > 0) scheduleAlarm(id, av, seg);
                             }
                         }
                         prefs.edit().putString("tasks_json", tasks.toString()).apply();

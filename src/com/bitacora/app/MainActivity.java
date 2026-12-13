@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         root.setPadding(45, 50, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v3.0");
+        title.setText("Bitácora IA • v3.1");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
 
     private void startGuard() {
         Intent i = new Intent(this, SpeakService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); i.putExtra("FORCE_LISTEN", true);
         else startService(i);
         micBtn.setText("EN GUARDIA • DI BITÁCORA");
         refreshUI();
