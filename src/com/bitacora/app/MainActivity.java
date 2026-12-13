@@ -58,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v13.1");
+        title.setText("Bitácora IA • v13.2");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
