@@ -197,7 +197,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             recognizer.cancel();
             isListening = true;
             setBtn("🔴 ESCUCHANDO...", "#D90429");
-            recognizer.listenNowing(speechIntent);
+            recognizer.startListening(speechIntent);
             handler.postDelayed(() -> {
                 if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
             }, 250);
