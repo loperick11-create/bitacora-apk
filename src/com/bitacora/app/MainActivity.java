@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
                 html.append("• <b>").append(t.getString("text")).append("</b>");
                 long due = t.optLong("due_ms", 0);
                 if (due > 0) {
-                    long rem = Math.max(0, (due - now) / 1000);
+                    if (due <= now) { removeExpired(); return; } long rem = (due - now) / 1000;
                     long d = rem / 86400, h = (rem % 86400) / 3600, m = (rem % 3600) / 60, s = rem % 60;
                     String clock = d > 0 ? String.format("%dd %02dh %02dm %02ds", d, h, m, s)
                         : (h > 0 ? String.format("%02dh %02dm %02ds", h, m, s) : String.format("%02dm %02ds", m, s));
@@ -152,6 +152,20 @@ public class MainActivity extends Activity {
                 html.append("<br><br>");
             }
             listTxt.setText(Html.fromHtml(html.toString()));
+        } catch (Exception ignored) {}
+    }
+
+    private void removeExpired() {
+        try {
+            JSONArray arr = new JSONArray(prefs.getString("tasks_json", "[" + "]")), up = new JSONArray();
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject t = arr.getJSONObject(i);
+                long d = t.optLong("due_ms", 0);
+                if (d == 0 || d > now) up.put(t);
+            }
+            prefs.edit().putString("tasks_json", up.toString()).apply();
+            refreshUI();
         } catch (Exception ignored) {}
     }
 
