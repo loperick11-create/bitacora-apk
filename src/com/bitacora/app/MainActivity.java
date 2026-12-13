@@ -19,7 +19,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class MainActivity extends Activity implements RecognitionListener {
-    private static final String API_KEY = "AIzaSyB_pfhybHsxCOymLFX0l8R7LnIsnt-g1kU";
+    private String getApiKey() { return prefs.getString("api_key", ""); }
     private static final String URL_B64 = "aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9";
     private TextView statusTxt, replyTxt, listTxt;
     private Button micBtn, clearBtn;
@@ -45,7 +45,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v9.0");
+        title.setText("Bitácora IA • v10.0");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -68,12 +68,20 @@ public class MainActivity extends Activity implements RecognitionListener {
         micBtn.setOnClickListener(v -> onMicClick());
         row.addView(micBtn);
 
+        Button keyBtn = new Button(this);
+        keyBtn.setText("🔑");
+        keyBtn.setBackgroundColor(Color.parseColor("#2B2D42"));
+        keyBtn.setTextColor(Color.WHITE);
+        keyBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 0.6f));
+        keyBtn.setOnClickListener(v -> askKeyDialog());
+        row.addView(keyBtn);
+
         clearBtn = new Button(this);
-        clearBtn.setText("🗑️ BORRAR");
+        clearBtn.setText("🗑️");
         clearBtn.setBackgroundColor(Color.parseColor("#3A506B"));
         clearBtn.setTextColor(Color.WHITE);
         clearBtn.setTextSize(14);
-        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 0.7f));
         clearBtn.setOnClickListener(v -> { clearAll(); speak("Listo, borré todos tus pendientes.", false); });
         row.addView(clearBtn);
         root.addView(row);
@@ -137,6 +145,17 @@ public class MainActivity extends Activity implements RecognitionListener {
         refreshList();
     }
 
+    private void askKeyDialog() {
+        EditText et = new EditText(this);
+        et.setHint("Pega aquí tu nueva API Key (AIzaSy...)");
+        et.setText(getApiKey());
+        new AlertDialog.Builder(this).setTitle("Clave API de Gemini").setView(et)
+            .setPositiveButton("Guardar", (d, w) -> {
+                prefs.edit().putString("api_key", et.getText().toString().trim()).apply();
+                replyTxt.setText("Bitácora: Clave guardada. ¡Ya puedes hablarme!");
+            }).setNegativeButton("Cancelar", null).show();
+    }
+
     private void onMicClick() {
         if (isListening) {
             isListening = false;
@@ -196,13 +215,21 @@ public class MainActivity extends Activity implements RecognitionListener {
         }
         String heard = m.get(0).trim();
         String name = prefs.getString("user_name", "");
+        if (!name.isEmpty()) {
+            if (!heard.toLowerCase().contains("bitácora") && !heard.toLowerCase().contains("bitacora")) {
+                handler.postDelayed(this::startListen, 150);
+                return;
+            }
+            heard = heard.replaceAll("(?i)bit[áa]cora[,.:;\\s]*", "").trim();
+            if (heard.isEmpty()) { speak("Dime, " + name + ".", true); return; }
+        }
         if (name.isEmpty()) {
             String cn = heard.replaceAll("(?i)(me llamo|soy|mi nombre es|hola|bitácora)", "").trim();
             if (cn.length() < 2) cn = "Erick";
             cn = cn.substring(0, 1).toUpperCase() + cn.substring(1);
             if (cn.equalsIgnoreCase("eric")) cn = "Erick";
             prefs.edit().putString("user_name", cn).apply();
-            speak("Mucho gusto, " + cn + ". Toca el botón cuando quieras darme una tarea.", false);
+            speak("Mucho gusto, " + cn + ". Di Bitácora cuando me necesites.", true);
             return;
         }
         setBtn("⏳ PROCESANDO...", "#2B2D42");
@@ -211,6 +238,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     }
 
     private void askGemini(String heard, String name) {
+        if (getApiKey().isEmpty()) { handler.post(() -> { replyTxt.setText("Falta tu Clave API: toca el botón 🔑 arriba."); askKeyDialog(); }); return; }
         new Thread(() -> {
             try {
                 TimeZone tz = TimeZone.getDefault();
@@ -230,7 +258,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                     "\nResponde SOLO JSON válido: {\"accion\":\"agregar|borrar_todo|borrar_uno|responder\", \"tareas\":[{\"texto\":\"tarea limpia\",\"aviso\":\"frase amable al sonar, ej: Oye Erick, ya pasó el tiempo, acuérdate de bañarte\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"confirmación cálida\"}.";
 
                 String base = new String(Base64.decode(URL_B64, Base64.DEFAULT), "UTF-8");
-                HttpURLConnection c = (HttpURLConnection) new URL(base + API_KEY).openConnection();
+                HttpURLConnection c = (HttpURLConnection) new URL(base + getApiKey()).openConnection();
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 c.setRequestProperty("Referer", "https://surge.sh");
@@ -282,16 +310,16 @@ public class MainActivity extends Activity implements RecognitionListener {
                         prefs.edit().putString("tasks_json", tasks.toString()).apply();
                         handler.post(this::refreshList);
                     }
-                    speak(resp, false);
+                    speak(resp, true);
                 } else if ("borrar_todo".equals(acc)) {
                     clearAll();
-                    speak(resp, false);
+                    speak(resp, true);
                 } else if ("borrar_uno".equals(acc)) {
                     int tid = ai.optInt("id_borrar", -1);
                     if (tid != -1) { cancelAlarm(tid); removeById(tid); }
-                    speak(resp, false);
+                    speak(resp, true);
                 } else {
-                    speak(resp, false);
+                    speak(resp, true);
                 }
             } catch (Exception e) {
                 handler.post(() -> {
@@ -376,7 +404,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override public void onRmsChanged(float r) {}
     @Override public void onBufferReceived(byte[] b) {}
     @Override public void onEndOfSpeech() { isListening = false; }
-    @Override public void onError(int e) { isListening = false; if (!isSpeaking) setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54"); }
+    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::startListen, 200); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
     @Override protected void onResume() { super.onResume(); handler.post(ticker); }
