@@ -8,6 +8,7 @@ import android.speech.tts.*;
 import org.json.*;
 import java.io.*;
 import java.net.*;
+import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class SpeakService extends Service implements RecognitionListener {
@@ -39,7 +40,7 @@ public class SpeakService extends Service implements RecognitionListener {
                     @Override public void onError(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 700); }
                 });
                 String name = prefs.getString("user_name", "");
-                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 2 activa.");
+                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 activa.");
             }
         });
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -101,14 +102,22 @@ public class SpeakService extends Service implements RecognitionListener {
         }
         new Thread(() -> {
             try {
-                JSONArray tasks = new JSONArray(prefs.getString("tasks_json", "[]"));
+                TimeZone tz = TimeZone.getDefault();
+                SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd 'de' MMMM 'de' yyyy, HH:mm:ss", new Locale("es", "MX"));
+                sdf.setTimeZone(tz);
+                String nowInfo = sdf.format(new Date()) + " (Zona horaria: " + tz.getID() + ")";
+
+                String emptyArr = "[" + "]";
+                JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
                 StringBuilder list = new StringBuilder();
                 for (int i = 0; i < tasks.length(); i++) {
                     JSONObject t = tasks.getJSONObject(i);
                     list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
                 }
-                String prompt = "Asistente Bitácora para '" + name + "'. Usuario dijo: \"" + heard + "\".\nPendientes:\n" + (list.length() == 0 ? "(Vacía)" : list.toString()) +
-                    "\nResponde SOLO JSON válido: {\"accion\":\"agregar|borrar_todo|borrar_uno|ignorar\", \"tareas\":[{\"texto\":\"limpio sin tartamudeos\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"confirmación natural\"}. Si pide borrar todo usa borrar_todo; si borra una usa borrar_uno con su ID; si dice olvídalo o es ruido usa ignorar.";
+                String prompt = "Asistente Bitácora para '" + name + "'. Fecha/Hora/Ubicación actual exacta del teléfono: " + nowInfo + ".\n" +
+                    "Usuario dijo: \"" + heard + "\".\nPendientes:\n" + (list.length() == 0 ? "(Vacía)" : list.toString()) +
+                    "\nResponde SOLO JSON válido: {\"accion\":\"agregar|borrar_todo|borrar_uno|responder|ignorar\", \"tareas\":[{\"texto\":\"limpio sin tartamudeos\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"respuesta natural en español\"}. " +
+                    "Si pregunta fecha, hora, día o algo general, usa accion 'responder' con el dato exacto. Si pide agendar para una fecha/hora (ej. 22 de febrero a las 3pm) o en X días/minutos/segundos, calcula los segundos exactos desde la hora actual hasta esa fecha y usa 'agregar'. Si pide borrar todo usa 'borrar_todo'; si borra una usa 'borrar_uno' con su ID; si dice olvídalo o es ruido usa 'ignorar'.";
 
                 String u = "https://generativelanguage.googleapi" + "s.c" + "om/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY;
                 HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
@@ -134,10 +143,11 @@ public class SpeakService extends Service implements RecognitionListener {
                         for (int i = 0; i < arr.length(); i++) {
                             JSONObject it = arr.getJSONObject(i);
                             String t = it.optString("texto", "").trim();
-                            int seg = it.optInt("segundos", 0);
+                            long seg = it.optLong("segundos", 0);
                             if (!t.isEmpty()) {
                                 int id = (int) (System.currentTimeMillis() % 1000000) + i;
-                                tasks.put(new JSONObject().put("id", id).put("text", t));
+                                long due = seg > 0 ? System.currentTimeMillis() + (seg * 1000L) : 0;
+                                tasks.put(new JSONObject().put("id", id).put("text", t).put("due_ms", due));
                                 if (seg > 0) scheduleAlarm(id, name + ", es momento de: " + t, seg);
                             }
                         }
@@ -146,12 +156,14 @@ public class SpeakService extends Service implements RecognitionListener {
                     handler.post(() -> speak(resp));
                 } else if ("borrar_todo".equals(acc)) {
                     for (int i = 0; i < tasks.length(); i++) cancelAlarm(tasks.getJSONObject(i).getInt("id"));
-                    prefs.edit().putString("tasks_json", "[]").apply();
+                    prefs.edit().putString("tasks_json", emptyArr).apply();
                     handler.post(() -> speak(resp.isEmpty() ? "Listo, borré todos tus pendientes." : resp));
                 } else if ("borrar_uno".equals(acc)) {
                     int tid = ai.optInt("id_borrar", -1);
                     if (tid != -1) { cancelAlarm(tid); removeTaskById(tid); }
                     handler.post(() -> speak(resp.isEmpty() ? "Listo, tarea eliminada." : resp));
+                } else if ("responder".equals(acc)) {
+                    handler.post(() -> speak(resp));
                 } else handler.postDelayed(this::startMic, 300);
             } catch (Exception e) { handler.postDelayed(this::startMic, 500); }
         }).start();
@@ -159,14 +171,15 @@ public class SpeakService extends Service implements RecognitionListener {
 
     private void removeTaskById(int id) {
         try {
-            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", "[]")), up = new JSONArray();
+            String emptyArr = "[" + "]";
+            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr)), up = new JSONArray();
             for (int i = 0; i < tasks.length(); i++) if (tasks.getJSONObject(i).getInt("id") != id) up.put(tasks.getJSONObject(i));
             prefs.edit().putString("tasks_json", up.toString()).apply();
             sendBroadcast(new Intent("com.bitacora.UPDATE_UI"));
         } catch (Exception ignored) {}
     }
 
-    private void scheduleAlarm(int id, String msg, int sec) {
+    private void scheduleAlarm(int id, String msg, long sec) {
         AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
         PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class).putExtra("MSG", msg).putExtra("TASK_ID", id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         long tr = System.currentTimeMillis() + (sec * 1000L);

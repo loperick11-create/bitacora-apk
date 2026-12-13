@@ -19,7 +19,6 @@ jobs:
           "$BT/d8" --lib "$SDK" --output build build/com/bitacora/app/*.class
           cd build && zip -qj unaligned.apk classes.dex && cd ..
           "$BT/zipalign" -f -p 4 build/unaligned.apk build/aligned.apk
-          keytool -genkeypair -v -keystore bitacora.jks -keyalg RSA -keysize 2048 -validity 10000 -alias bitacora -storepass 123456 -keypass 123456 -dname "CN=Bitacora"
           "$BT/apksigner" sign --ks bitacora.jks --ks-pass pass:123456 --out BitacoraNativa.apk build/aligned.apk
       - uses: actions/upload-artifact@v4
         with:
