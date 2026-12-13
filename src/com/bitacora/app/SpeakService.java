@@ -125,13 +125,13 @@ public class SpeakService extends Service implements RecognitionListener {
                 }
 
                 String prompt = "Eres Bitácora, asistente de voz inteligente en español para '" + name + "'.\n" +
-                    "El usuario dijo (puede tener tartamudeos, repeticiones o ruido): \"" + heard + "\"\n" +
-                    "Pendientes:\n" + (currentList.length() == 0 ? "(Vacía)" : currentList.toString()) + "\n" +
+                    "El usuario dijo (puede tener tartamudeos, arrepentimientos como 'olvídalo mejor borra esto' o ruido): \"" + heard + "\"\n" +
+                    "Pendientes actuales:\n" + (currentList.length() == 0 ? "(Vacía)" : currentList.toString()) + "\n" +
                     "Responde SOLO JSON válido con:\n" +
                     "- \"accion\": \"agregar\" | \"borrar_todo\" | \"borrar_uno\" | \"ignorar\"\n" +
                     "- \"tareas\": [{\"texto\": \"redacción limpia sin tartamudeos\", \"segundos\": entero_o_0}]\n" +
                     "- \"id_borrar\": entero ID si es borrar_uno (por orden como 'la tercera' o tema como 'ir por mi papá'), o -1\n" +
-                    "- \"respuesta\": respuesta corta y natural confirmando. Si es ruido sin sentido, usa accion \"ignorar\".";
+                    "- \"respuesta\": respuesta corta y natural confirmando. Si se arrepiente en la misma frase ('olvídalo', 'mejor bórralo') o es ruido sin sentido, usa accion \"ignorar\".";
 
                 String host = "generativelanguage.googleapi" + "s.c" + "om";
                 String path = "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY;
@@ -185,7 +185,7 @@ public class SpeakService extends Service implements RecognitionListener {
                     if (targetId != -1) { cancelAlarm(targetId); removeTaskById(targetId); }
                     handler.post(() -> speak(respuesta.isEmpty() ? "Listo, tarea eliminada." : respuesta));
                 } else {
-                    handler.postDelayed(this::startMic, 300);
+                    handler.post(() -> speak(respuesta.isEmpty() ? "Entendido, no anoto nada." : respuesta));
                 }
             } catch (Exception ex) { handler.postDelayed(this::startMic, 500); }
         }).start();
