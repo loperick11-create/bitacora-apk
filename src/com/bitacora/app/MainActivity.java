@@ -58,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v15.0");
+        title.setText("Bitácora IA • v16.0");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -95,7 +95,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         clearBtn.setTextColor(Color.WHITE);
         clearBtn.setTextSize(14);
         clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
-        clearBtn.setOnClickListener(v -> { clearAll(); speak("Listo, borré todos tus pendientes.", false); });
+        clearBtn.setOnClickListener(v -> { clearAll(); speak("Listo, borré todos tus pendientes.", true); });
         row.addView(clearBtn);
         root.addView(row);
 
@@ -137,13 +137,13 @@ public class MainActivity extends Activity implements RecognitionListener {
                             listenAfterSpeak = false;
                             handler.postDelayed(() -> startListen(), 150);
                         } else {
-                            setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+                            handler.postDelayed(this::startListen, 200);
                         }
                     }
                     @Override public void onError(String id) {
                         isSpeaking = false;
                         listenAfterSpeak = false;
-                        setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+                        handler.postDelayed(this::startListen, 200);
                     }
                 });
             }
@@ -156,6 +156,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
 
         refreshList();
+        handler.postDelayed(this::startListen, 400);
     }
 
     private void askKeyDialog() {
@@ -173,7 +174,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (isListening) {
             isListening = false;
             try { recognizer.cancel(); } catch (Exception ignored) {}
-            setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+            handler.postDelayed(this::startListen, 200);
             return;
         }
         String name = prefs.getString("user_name", "");
@@ -202,7 +203,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             }, 250);
         } catch (Exception e) {
             isListening = false;
-            setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+            handler.postDelayed(this::startListen, 200);
         }
     }
 
@@ -223,7 +224,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (isSpeaking) return;
         ArrayList<String> m = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (m == null || m.isEmpty() || m.get(0).trim().isEmpty()) {
-            setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+            handler.postDelayed(this::startListen, 200);
             return;
         }
         String heard = m.get(0).trim();
@@ -296,7 +297,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                     String err = sb.toString();
                     handler.post(() -> {
                         String cleanErr = err.contains("API_KEY") ? "Clave API inválida: actualiza GEMINI_KEY." : "Error servidor (" + code + ")"; prefs.edit().putString("last_reply", cleanErr).apply(); replyTxt.setText(cleanErr);
-                        setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+                        handler.postDelayed(this::startListen, 200);
                     });
                     return;
                 }
@@ -339,7 +340,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             } catch (Exception e) {
                 handler.post(() -> {
                     replyTxt.setText("Error: " + e.getMessage());
-                    setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
+                    handler.postDelayed(this::startListen, 200);
                 });
             }
         }).start();
