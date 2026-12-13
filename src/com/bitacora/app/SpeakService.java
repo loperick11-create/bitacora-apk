@@ -26,28 +26,29 @@ public class SpeakService extends Service implements RecognitionListener {
         prefs = getSharedPreferences("bitacora_prefs", MODE_PRIVATE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(new NotificationChannel("bitacora_ch", "Bitácora IA", NotificationManager.IMPORTANCE_LOW));
+            if (nm != null) nm.createNotificationChannel(new NotificationChannel("bitacora_ch", "Bitácora IA", NotificationManager.IMPORTANCE_HIGH));
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, "bitacora_ch") : new Notification.Builder(this);
-        handler.postDelayed(watchdog, 4000); startForeground(1, b.setContentTitle("Bitácora IA").setContentText("En guardia").setSmallIcon(android.R.drawable.ic_btn_speak_now).build());
+        startForeground(1, b.setContentTitle("Bitácora IA").setContentText("Asistente activo").setSmallIcon(android.R.drawable.ic_btn_speak_now).build());
+
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(this);
+        speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(new Locale("es", "MX"));
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { isSpeaking = true; handler.post(() -> stopMic()); }
-                    @Override public void onDone(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 700); }
-                    @Override public void onError(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 700); }
+                    @Override public void onDone(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 600); }
+                    @Override public void onError(String id) { handler.postDelayed(() -> { isSpeaking = false; startMic(); }, 600); }
                 });
                 String name = prefs.getString("user_name", "");
-                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Listo " + name + ", versión 3 punto 2 blindada.");
+                speak(name.isEmpty() ? "Hola, soy Bitácora. ¿Cómo te llamas?" : "Hola " + name + ", ya te escucho.");
             }
         });
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-        recognizer.setRecognitionListener(this);
-        speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
     }
 
     @Override
@@ -56,39 +57,44 @@ public class SpeakService extends Service implements RecognitionListener {
             int taskId = intent.getIntExtra("TASK_ID", -1);
             if (taskId != -1) removeTaskById(taskId);
             speak(intent.getStringExtra("SPEAK_ALERT"));
-        } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; stopMic(); startMic(); } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) { isSpeaking = false; isListening = false; startMic(); } else if (!isSpeaking && !isListening) startMic();
+        } else if (intent != null && intent.getBooleanExtra("FORCE_LISTEN", false)) {
+            isSpeaking = false;
+            stopMic();
+            handler.postDelayed(this::startMic, 250);
+        } else if (!isSpeaking && !isListening) {
+            startMic();
+        }
         return START_STICKY;
     }
 
-    private long lastListenTs = 0;
-    private Runnable watchdog = new Runnable() {
-        @Override public void run() {
-            if (!isSpeaking && (!isListening || System.currentTimeMillis() - lastListenTs > 8000)) {
-                isListening = false;
-                startMic();
-            }
-            handler.postDelayed(this, 4000);
-        }
-    };
+    private void setState(String st) {
+        prefs.edit().putString("mic_state", st).apply();
+        sendBroadcast(new Intent("com.bitacora.UPDATE_UI"));
+    }
+
     private void startMic() {
-        if (isSpeaking) return;
+        if (isSpeaking || recognizer == null) return;
         try {
-            if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) {} }
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            recognizer.setRecognitionListener(this);
+            recognizer.cancel();
             isListening = true;
-            lastListenTs = System.currentTimeMillis();
+            setState("LISTENING");
             recognizer.startListening(speechIntent);
-        } catch (Exception e) { isListening = false; handler.postDelayed(this::startMic, 1000); }
+        } catch (Exception e) {
+            isListening = false;
+            setState("IDLE");
+            handler.postDelayed(this::startMic, 1200);
+        }
     }
 
     private void stopMic() {
         isListening = false;
+        setState("IDLE");
         try { if (recognizer != null) recognizer.cancel(); } catch (Exception ignored) {}
     }
 
     private void speak(String text) {
-        isSpeaking = true; stopMic();
+        isSpeaking = true;
+        stopMic();
         prefs.edit().putString("last_reply", text).apply();
         sendBroadcast(new Intent("com.bitacora.UPDATE_UI"));
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), "u_" + System.currentTimeMillis());
@@ -100,6 +106,7 @@ public class SpeakService extends Service implements RecognitionListener {
         if (isSpeaking) return;
         ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (matches != null && !matches.isEmpty() && !matches.get(0).trim().isEmpty()) {
+            setState("THINKING");
             askGemini(matches.get(0).trim());
             return;
         }
@@ -112,7 +119,7 @@ public class SpeakService extends Service implements RecognitionListener {
             if (cn.length() >= 2) {
                 cn = cn.substring(0, 1).toUpperCase() + cn.substring(1);
                 prefs.edit().putString("user_name", cn).apply();
-                speak("Mucho gusto, " + cn + ". Ya estoy en guardia.");
+                speak("Mucho gusto, " + cn + ". ¿En qué te ayudo?");
                 return;
             }
         }
@@ -121,7 +128,7 @@ public class SpeakService extends Service implements RecognitionListener {
                 TimeZone tz = TimeZone.getDefault();
                 SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd 'de' MMMM 'de' yyyy, HH:mm:ss", new Locale("es", "MX"));
                 sdf.setTimeZone(tz);
-                String nowInfo = sdf.format(new Date()) + " (Zona horaria: " + tz.getID() + ")";
+                String nowInfo = sdf.format(new Date()) + " (" + tz.getID() + ")";
 
                 String emptyArr = "[" + "]";
                 JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
@@ -130,10 +137,10 @@ public class SpeakService extends Service implements RecognitionListener {
                     JSONObject t = tasks.getJSONObject(i);
                     list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
                 }
-                String prompt = "Asistente Bitácora para '" + name + "'. Fecha/Hora/Ubicación actual exacta del teléfono: " + nowInfo + ".\n" +
-                    "Usuario dijo: \"" + heard + "\".\nPendientes:\n" + (list.length() == 0 ? "(Vacía)" : list.toString()) +
-                    "\nResponde SOLO JSON válido: {\"accion\":\"agregar|borrar_todo|borrar_uno|responder|ignorar\", \"tareas\":[{\"texto\":\"limpio sin tartamudeos\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"respuesta natural en español\"}. " +
-                    "Si pregunta fecha, hora, día o algo general, usa accion 'responder' con el dato exacto. Si pide agendar para una fecha/hora (ej. 22 de febrero a las 3pm) o en X días/minutos/segundos, calcula los segundos exactos desde la hora actual hasta esa fecha y usa 'agregar'. Si pide borrar todo usa 'borrar_todo'; si borra una usa 'borrar_uno' con su ID; si dice olvídalo o es ruido usa 'ignorar'.";
+                String prompt = "Eres el asistente personal amable y profesional de '" + name + "'. Hora actual exacta: " + nowInfo + ".\n" +
+                    "El usuario dijo (puede tener tartamudeos o muletillas, límpialas): \"" + heard + "\".\nPendientes:\n" + (list.length() == 0 ? "(Vacía)" : list.toString()) +
+                    "\nResponde SOLO JSON válido: {\"accion\":\"agregar|borrar_todo|borrar_uno|responder|ignorar\", \"tareas\":[{\"texto\":\"tarea limpia\",\"aviso\":\"frase amable de asistente personal para decirle cuando suene la alarma, ej: Oye Erick, ya pasó el tiempo, acuérdate de bañarte\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"confirmación cálida y breve\"}. " +
+                    "Si pregunta fecha/hora o charla usa 'responder'. Si agenda para una fecha o tiempo usa 'agregar' con los segundos exactos. Si pide borrar todo usa 'borrar_todo'. Si borra una usa 'borrar_uno' con su ID. Si es ruido sin sentido usa 'ignorar'.";
 
                 String u = "https://generativelanguage.googleapi" + "s.c" + "om/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY;
                 HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
@@ -158,7 +165,8 @@ public class SpeakService extends Service implements RecognitionListener {
                     if (arr != null) {
                         for (int i = 0; i < arr.length(); i++) {
                             JSONObject it = arr.getJSONObject(i);
-                            String t = it.optString("texto", "").trim(); String av = it.optString("aviso", "Oye " + name + ", acuérdate de " + t).trim();
+                            String t = it.optString("texto", "").trim();
+                            String av = it.optString("aviso", "Oye " + name + ", acuérdate de " + t).trim();
                             long seg = it.optLong("segundos", 0);
                             if (!t.isEmpty()) {
                                 int id = (int) (System.currentTimeMillis() % 1000000) + i;
@@ -173,15 +181,17 @@ public class SpeakService extends Service implements RecognitionListener {
                 } else if ("borrar_todo".equals(acc)) {
                     for (int i = 0; i < tasks.length(); i++) cancelAlarm(tasks.getJSONObject(i).getInt("id"));
                     prefs.edit().putString("tasks_json", emptyArr).apply();
-                    handler.post(() -> speak(resp.isEmpty() ? "Listo, borré todos tus pendientes." : resp));
+                    handler.post(() -> speak(resp.isEmpty() ? "Listo, " + name + ", borré todos tus pendientes." : resp));
                 } else if ("borrar_uno".equals(acc)) {
                     int tid = ai.optInt("id_borrar", -1);
                     if (tid != -1) { cancelAlarm(tid); removeTaskById(tid); }
                     handler.post(() -> speak(resp.isEmpty() ? "Listo, tarea eliminada." : resp));
                 } else if ("responder".equals(acc)) {
                     handler.post(() -> speak(resp));
-                } else handler.postDelayed(this::startMic, 300);
-            } catch (Exception e) { handler.postDelayed(this::startMic, 500); }
+                } else {
+                    handler.postDelayed(this::startMic, 300);
+                }
+            } catch (Exception e) { handler.postDelayed(this::startMic, 600); }
         }).start();
     }
 
@@ -215,8 +225,8 @@ public class SpeakService extends Service implements RecognitionListener {
     @Override public void onBeginningOfSpeech() {}
     @Override public void onRmsChanged(float r) {}
     @Override public void onBufferReceived(byte[] b) {}
-    @Override public void onEndOfSpeech() { isListening = false; }
-    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::startMic, 500); }
+    @Override public void onEndOfSpeech() { isListening = false; setState("IDLE"); }
+    @Override public void onError(int e) { isListening = false; setState("IDLE"); if (!isSpeaking) handler.postDelayed(this::startMic, 600); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
     @Override public IBinder onBind(Intent i) { return null; }

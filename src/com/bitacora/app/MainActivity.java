@@ -8,13 +8,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.*;
 import android.text.Html;
-import android.view.View;
 import android.widget.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
     private TextView statusTxt, replyTxt, listTxt;
-    private Button micBtn;
+    private Button micBtn, clearBtn;
     private SharedPreferences prefs;
     private Handler ticker = new Handler(Looper.getMainLooper());
     private BroadcastReceiver uiReceiver = new BroadcastReceiver() {
@@ -22,10 +21,7 @@ public class MainActivity extends Activity {
     };
 
     private Runnable countTask = new Runnable() {
-        @Override public void run() {
-            refreshUI();
-            ticker.postDelayed(this, 1000);
-        }
+        @Override public void run() { refreshUI(); ticker.postDelayed(this, 1000); }
     };
 
     @Override
@@ -36,36 +32,55 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#0B132B"));
-        root.setPadding(45, 50, 45, 45);
+        root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v3.2");
+        title.setText("Bitácora IA • Pro");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
         root.addView(title);
 
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.setMargins(0, 24, 0, 24);
+        btnRow.setLayoutParams(rowLp);
+
         micBtn = new Button(this);
         micBtn.setText("ACTIVAR MICRÓFONO");
         micBtn.setBackgroundColor(Color.parseColor("#1C7C54"));
         micBtn.setTextColor(Color.WHITE);
-        micBtn.setTextSize(16);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, 28, 0, 28);
-        micBtn.setLayoutParams(lp);
+        micBtn.setTextSize(15);
+        LinearLayout.LayoutParams b1Lp = new LinearLayout.LayoutParams(0, -2, 2f);
+        b1Lp.setMargins(0, 0, 12, 0);
+        micBtn.setLayoutParams(b1Lp);
         micBtn.setOnClickListener(v -> startGuard());
-        root.addView(micBtn);
+        btnRow.addView(micBtn);
+
+        clearBtn = new Button(this);
+        clearBtn.setText("🗑️ BORRAR");
+        clearBtn.setBackgroundColor(Color.parseColor("#3A506B"));
+        clearBtn.setTextColor(Color.WHITE);
+        clearBtn.setTextSize(14);
+        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        clearBtn.setOnClickListener(v -> {
+            prefs.edit().putString("tasks_json", "[" + "]").apply();
+            refreshUI();
+        });
+        btnRow.addView(clearBtn);
+        root.addView(btnRow);
 
         statusTxt = new TextView(this);
         statusTxt.setTextColor(Color.WHITE);
-        statusTxt.setTextSize(17);
+        statusTxt.setTextSize(16);
         statusTxt.setTypeface(null, Typeface.BOLD);
         root.addView(statusTxt);
 
         replyTxt = new TextView(this);
         replyTxt.setTextColor(Color.parseColor("#A9BCD0"));
         replyTxt.setTextSize(14);
-        replyTxt.setPadding(0, 8, 0, 24);
+        replyTxt.setPadding(0, 8, 0, 22);
         root.addView(replyTxt);
 
         ScrollView scroll = new ScrollView(this);
@@ -93,19 +108,30 @@ public class MainActivity extends Activity {
 
     private void startGuard() {
         Intent i = new Intent(this, SpeakService.class).putExtra("FORCE_LISTEN", true);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); i.putExtra("FORCE_LISTEN", true);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
         else startService(i);
-        micBtn.setText("EN GUARDIA • DI BITÁCORA");
         refreshUI();
     }
 
     private void refreshUI() {
+        String state = prefs.getString("mic_state", "IDLE");
+        if ("LISTENING".equals(state)) {
+            micBtn.setText("🔴 ESCUCHANDO...");
+            micBtn.setBackgroundColor(Color.parseColor("#D90429"));
+        } else if ("THINKING".equals(state)) {
+            micBtn.setText("⏳ PENSANDO...");
+            micBtn.setBackgroundColor(Color.parseColor("#2B2D42"));
+        } else {
+            micBtn.setText("🎙️ ACTIVAR / REINICIAR");
+            micBtn.setBackgroundColor(Color.parseColor("#1C7C54"));
+        }
+
         String name = prefs.getString("user_name", "");
-        statusTxt.setText(name.isEmpty() ? "Listo para escucharte..." : "En guardia (" + name + ") • Di Bitácora");
-        replyTxt.setText("Bitácora: " + prefs.getString("last_reply", "Toca Activar Micrófono para iniciar."));
+        statusTxt.setText(name.isEmpty() ? "Listo para conocerte..." : "Asistente de " + name + " • En línea");
+        replyTxt.setText("Bitácora: " + prefs.getString("last_reply", "Toca el botón verde para hablar."));
 
         try {
-            JSONArray arr = new JSONArray(prefs.getString("tasks_json", "[]"));
+            JSONArray arr = new JSONArray(prefs.getString("tasks_json", "[" + "]"));
             if (arr.length() == 0) {
                 listTxt.setText("Sin pendientes por ahora.");
                 return;
@@ -118,12 +144,8 @@ public class MainActivity extends Activity {
                 long due = t.optLong("due_ms", 0);
                 if (due > 0) {
                     long rem = Math.max(0, (due - now) / 1000);
-                    long d = rem / 86400;
-                    long h = (rem % 86400) / 3600;
-                    long m = (rem % 3600) / 60;
-                    long s = rem % 60;
-                    String clock = d > 0
-                        ? String.format("%dd %02dh %02dm %02ds", d, h, m, s)
+                    long d = rem / 86400, h = (rem % 86400) / 3600, m = (rem % 3600) / 60, s = rem % 60;
+                    String clock = d > 0 ? String.format("%dd %02dh %02dm %02ds", d, h, m, s)
                         : (h > 0 ? String.format("%02dh %02dm %02ds", h, m, s) : String.format("%02dm %02ds", m, s));
                     html.append("<br><small><font color='#5BC0BE'>&nbsp;&nbsp;⏱ ").append(clock).append("</font></small>");
                 }
