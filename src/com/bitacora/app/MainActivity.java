@@ -135,15 +135,15 @@ public class MainActivity extends Activity implements RecognitionListener {
                         isSpeaking = false;
                         if (listenAfterSpeak) {
                             listenAfterSpeak = false;
-                            handler.postDelayed(() -> listenNow(), 150);
+                            handler.postDelayed(() -> startListen(), 150);
                         } else {
-                            handler.postDelayed(this::listenNow, 200);
+                            handler.postDelayed(() -> startListen(), 200);
                         }
                     }
                     @Override public void onError(String id) {
                         isSpeaking = false;
                         listenAfterSpeak = false;
-                        handler.postDelayed(this::listenNow, 200);
+                        handler.postDelayed(() -> startListen(), 200);
                     }
                 });
             }
@@ -156,7 +156,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
 
         refreshList();
-        handler.postDelayed(this::listenNow, 400);
+        handler.postDelayed(() -> startListen(), 400);
     }
 
     private void askKeyDialog() {
@@ -174,14 +174,14 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (isListening) {
             isListening = false;
             try { recognizer.cancel(); } catch (Exception ignored) {}
-            handler.postDelayed(this::listenNow, 200);
+            handler.postDelayed(() -> startListen(), 200);
             return;
         }
         String name = prefs.getString("user_name", "");
         if (name.isEmpty()) {
             speak("Hola, soy Bitácora. ¿Cómo te llamas?", true);
         } else {
-            listenNow();
+            startListen();
         }
     }
 
@@ -189,7 +189,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         handler.post(() -> { micBtn.setText(txt); micBtn.setBackgroundColor(Color.parseColor(hex)); });
     }
 
-    private void listenNow() {
+    private void startListen() {
         if (isSpeaking) return;
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -203,7 +203,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             }, 250);
         } catch (Exception e) {
             isListening = false;
-            handler.postDelayed(this::listenNow, 200);
+            handler.postDelayed(() -> startListen(), 200);
         }
     }
 
@@ -224,14 +224,14 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (isSpeaking) return;
         ArrayList<String> m = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (m == null || m.isEmpty() || m.get(0).trim().isEmpty()) {
-            handler.postDelayed(this::listenNow, 200);
+            handler.postDelayed(() -> startListen(), 200);
             return;
         }
         String heard = m.get(0).trim();
         String name = prefs.getString("user_name", "");
         if (!name.isEmpty()) {
             if (!orderMode && !heard.toLowerCase().contains("bitácora") && !heard.toLowerCase().contains("bitacora")) {
-                handler.postDelayed(this::listenNow, 150);
+                handler.postDelayed(() -> startListen(), 150);
                 return;
             }
             heard = heard.replaceAll("(?i)bit[áa]cora[,.:;\\s]*", "").trim();
@@ -297,7 +297,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                     String err = sb.toString();
                     handler.post(() -> {
                         String cleanErr = err.contains("API_KEY") ? "Clave API inválida: actualiza GEMINI_KEY." : "Error servidor (" + code + ")"; prefs.edit().putString("last_reply", cleanErr).apply(); replyTxt.setText(cleanErr);
-                        handler.postDelayed(this::listenNow, 200);
+                        handler.postDelayed(() -> startListen(), 200);
                     });
                     return;
                 }
@@ -340,7 +340,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             } catch (Exception e) {
                 handler.post(() -> {
                     replyTxt.setText("Error: " + e.getMessage());
-                    handler.postDelayed(this::listenNow, 200);
+                    handler.postDelayed(() -> startListen(), 200);
                 });
             }
         }).start();
@@ -420,7 +420,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override public void onRmsChanged(float r) {}
     @Override public void onBufferReceived(byte[] b) {}
     @Override public void onEndOfSpeech() { isListening = false; }
-    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::listenNow, 200); }
+    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(() -> startListen(), 200); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
     @Override protected void onResume() { super.onResume(); handler.post(ticker); }
