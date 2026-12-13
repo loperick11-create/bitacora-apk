@@ -58,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v13.0");
+        title.setText("Bitácora IA • v13.1");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -195,7 +195,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0);
             recognizer.cancel();
             isListening = true;
-            setBtn(orderMode ? "🔴 ESCUCHANDO ORDEN..." : "🔵 EN ESPERA • DI BITÁCORA", orderMode ? "#D90429" : "#0077B6");
+            setBtn("🔴 ESCUCHANDO...", "#D90429");
             recognizer.startListening(speechIntent);
             handler.postDelayed(() -> {
                 if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
