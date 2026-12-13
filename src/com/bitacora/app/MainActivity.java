@@ -19,7 +19,20 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class MainActivity extends Activity implements RecognitionListener {
-    private String getApiKey() { return prefs.getString("api_key", ""); }
+    private String getApiKey() {
+        try {
+            File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ".bitacora_key");
+            if (f.exists()) {
+                BufferedReader r = new BufferedReader(new FileReader(f));
+                String k = r.readLine(); r.close();
+                if (k != null && !k.trim().isEmpty()) {
+                    prefs.edit().putString("api_key", k.trim()).apply();
+                    return k.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        return prefs.getString("api_key", "");
+    }
     private static final String URL_B64 = "aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9";
     private TextView statusTxt, replyTxt, listTxt;
     private Button micBtn, clearBtn;
@@ -28,7 +41,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     private Intent speechIntent;
     private TextToSpeech tts;
     private Handler handler = new Handler(Looper.getMainLooper());
-    private boolean isListening = false, isSpeaking = false, listenAfterSpeak = false;
+    private boolean isListening = false, isSpeaking = false, listenAfterSpeak = false, orderMode = false;
 
     private Runnable ticker = new Runnable() {
         @Override public void run() { refreshList(); handler.postDelayed(this, 1000); }
@@ -45,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v10.0");
+        title.setText("Bitácora IA • v11.0");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -69,7 +82,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         row.addView(micBtn);
 
         Button keyBtn = new Button(this);
-        keyBtn.setText("🔑");
+        keyBtn.setVisibility(android.view.View.GONE);
         keyBtn.setBackgroundColor(Color.parseColor("#2B2D42"));
         keyBtn.setTextColor(Color.WHITE);
         keyBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 0.6f));
@@ -81,7 +94,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         clearBtn.setBackgroundColor(Color.parseColor("#3A506B"));
         clearBtn.setTextColor(Color.WHITE);
         clearBtn.setTextSize(14);
-        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 0.7f));
+        clearBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
         clearBtn.setOnClickListener(v -> { clearAll(); speak("Listo, borré todos tus pendientes.", false); });
         row.addView(clearBtn);
         root.addView(row);
@@ -182,7 +195,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0);
             recognizer.cancel();
             isListening = true;
-            setBtn("🔴 ESCUCHANDO...", "#D90429");
+            setBtn(orderMode ? "🔴 ESCUCHANDO ORDEN..." : "🔵 EN ESPERA • DI BITÁCORA", orderMode ? "#D90429" : "#0077B6");
             recognizer.startListening(speechIntent);
             handler.postDelayed(() -> {
                 if (am != null) am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
@@ -216,12 +229,13 @@ public class MainActivity extends Activity implements RecognitionListener {
         String heard = m.get(0).trim();
         String name = prefs.getString("user_name", "");
         if (!name.isEmpty()) {
-            if (!heard.toLowerCase().contains("bitácora") && !heard.toLowerCase().contains("bitacora")) {
+            if (!orderMode && !heard.toLowerCase().contains("bitácora") && !heard.toLowerCase().contains("bitacora")) {
                 handler.postDelayed(this::startListen, 150);
                 return;
             }
             heard = heard.replaceAll("(?i)bit[áa]cora[,.:;\\s]*", "").trim();
-            if (heard.isEmpty()) { speak("Dime, " + name + ".", true); return; }
+            if (heard.isEmpty()) { orderMode = true; speak("Dime, " + name + ".", true); return; }
+            orderMode = false;
         }
         if (name.isEmpty()) {
             String cn = heard.replaceAll("(?i)(me llamo|soy|mi nombre es|hola|bitácora)", "").trim();
