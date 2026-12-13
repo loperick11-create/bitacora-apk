@@ -9,11 +9,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Inject Secret
+        env:
+          GKEY: ${{ secrets.GEMINI_KEY }}
+        run: |
+          python3 -c 'import os; s=open("src/com/bitacora/app/MainActivity.java").read(); open("src/com/bitacora/app/MainActivity.java","w").write(s.replace("__SECRET_KEY__", os.environ["GKEY"].strip()))'
       - name: Compile & Sign APK
         run: |
           SDK=$(ls -d "$ANDROID_HOME/platforms/android-"* | tail -n 1)/android.jar
           BT=$(ls -d "$ANDROID_HOME/build-tools/"* | tail -n 1)
-          sed -i "s/__SECRET_KEY__/${{ secrets.GEMINI_KEY }}/g" src/com/bitacora/app/MainActivity.java
           mkdir -p build
           "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml --java build
           javac --release 11 -cp "$SDK" -d build src/com/bitacora/app/*.java

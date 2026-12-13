@@ -58,7 +58,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v12.0");
+        title.setText("Bitácora IA • v13.0");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -294,7 +294,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                 if (code < 200 || code >= 300) {
                     String err = sb.toString();
                     handler.post(() -> {
-                        replyTxt.setText("Error API (" + code + "): " + err);
+                        String cleanErr = err.contains("API_KEY") ? "Clave API inválida: actualiza GEMINI_KEY." : "Error servidor (" + code + ")"; prefs.edit().putString("last_reply", cleanErr).apply(); replyTxt.setText(cleanErr);
                         setBtn("🎙️ TOCAR PARA HABLAR", "#1C7C54");
                     });
                     return;
