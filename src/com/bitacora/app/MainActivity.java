@@ -43,7 +43,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         root.setPadding(45, 45, 45, 45);
 
         TextView title = new TextView(this);
-        title.setText("Bitácora IA • v6.1");
+        title.setText("Bitácora IA • v6.2");
         title.setTextColor(Color.parseColor("#5BC0BE"));
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
@@ -120,13 +120,12 @@ public class MainActivity extends Activity implements RecognitionListener {
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
 
-        Intent bg = new Intent(this, SpeakService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(bg); else startService(bg);
+        
         refreshList();
     }
     private void toggleGuard() {
         guardActive = !guardActive;
-        if (guardActive) {
+        if (guardActive) { Intent bg = new Intent(this, SpeakService.class); if (Build.VERSION.SDK_INT >= 26) startForegroundService(bg); else startService(bg);
             String name = prefs.getString("user_name", "");
             if (name.isEmpty()) speak("Hola, soy Bitácora. ¿Cómo te llamas?");
             else { setBtn("🔴 ESCUCHANDO...", "#D90429"); listenNow(); }
@@ -202,13 +201,15 @@ public class MainActivity extends Activity implements RecognitionListener {
                     "Usuario dijo (limpia tartamudeos): \"" + heard + "\".\nPendientes:\n" + (list.length() == 0 ? "(Vacía)" : list.toString()) +
                     "\nResponde SOLO JSON: {\"accion\":\"agregar|borrar_todo|borrar_uno|responder|ignorar\", \"tareas\":[{\"texto\":\"tarea limpia\",\"aviso\":\"frase amable de asistente al sonar, ej: Oye Erick, ya pasó el tiempo, acuérdate de bañarte\",\"segundos\":0}], \"id_borrar\":-1, \"respuesta\":\"confirmación cálida\"}.";
 
-                String u = new String(android.util.Base64.decode("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMy41LWZsYXNoLWxpdGU6Z2VuZXJhdGVDb250ZW50P2tleT0=", android.util.Base64.DEFAULT)) + API_KEY;
+                String u = new String(android.util.Base64.decode("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9", android.util.Base64.DEFAULT)) + API_KEY;
                 HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
                 c.setRequestMethod("POST"); c.setRequestProperty("Content-Type", "application/json; charset=UTF-8"); c.setDoOutput(true);
                 JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))));
                 try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
 
-                BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                int code = c.getResponseCode();
+                InputStream is = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+                BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
                 StringBuilder sb = new StringBuilder(); String l;
                 while ((l = br.readLine()) != null) sb.append(l);
                 br.close();
