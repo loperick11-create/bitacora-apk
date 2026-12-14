@@ -43,7 +43,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         prefs = getSharedPreferences("bitacora_prefs", MODE_PRIVATE);
         if (prefs.getString("user_name", "").equalsIgnoreCase("eric") || prefs.getString("user_name", "").isEmpty())
-            prefs.edit().putString("user_name", "Erick").apply();
+            prefs.edit().remove("user_name").apply();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#060913"));
@@ -110,7 +110,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                 });
                 String am = getIntent() != null ? getIntent().getStringExtra("ALARM_MSG") : null;
                 if (am != null && !am.isEmpty()) { getIntent().removeExtra("ALARM_MSG"); triggerAlert(am); }
-                else speak("Listo Erick, te escucho.");
+                else String un = prefs.getString("user_name", ""); if (un.isEmpty()) { speak("Hola, ¿cómo te llamas?"); } else { speak("Listo " + un + ", te escucho."); }
             }
         });
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -146,7 +146,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         String heard = (m != null && !m.isEmpty()) ? m.get(0).trim() : "";
         if (heard.length() < 3) { if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 200); return; }
-        statusTxt.setText("PROCESANDO: " + heard);
+        String un2 = prefs.getString("user_name", ""); if (un2.isEmpty()) { String nm = heard.replaceAll("(?i).*(me llamo|soy|mi nombre es)\s+", "").trim(); if (nm.equalsIgnoreCase("eric")) nm = "Erick"; prefs.edit().putString("user_name", nm).apply(); speak("Mucho gusto " + nm + ", ¿en qué te ayudo?"); return; } statusTxt.setText("PROCESANDO: " + heard);
         askGemini(heard);
     }
     private void askGemini(String heard) {
