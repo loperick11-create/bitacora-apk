@@ -212,7 +212,7 @@ public class MainActivity extends Activity implements RecognitionListener {
             return;
         }
         String low = heard.toLowerCase();
-        if (!orderMode && !low.contains("bitacora") && !low.contains("bitácora") && !low.contains("aura")) {
+        boolean hasCmd = low.contains("aura") || low.contains("bitacora") || low.contains("bitácora") || low.contains("recuerd") || low.contains("recuérd") || low.contains("avis") || low.contains("avís") || low.contains("alarma") || low.startsWith("en "); if (!orderMode && !hasCmd) {
             handler.postDelayed(this::startListen, 150);
             return;
         }
