@@ -35,24 +35,31 @@ public class MainActivity extends Activity implements RecognitionListener {
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        prefs = getSharedPreferences("bitacora_v5", MODE_PRIVATE);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.parseColor("#0A0B10")); root.setPadding(36, 42, 36, 28);
-        LinearLayout s1 = new LinearLayout(this); s1.setGravity(Gravity.CENTER_VERTICAL); s1.setPadding(24, 20, 24, 20); s1.setBackground(slice(Color.parseColor("#141722"), Color.parseColor("#1E151B"), Color.parseColor("#2DD4BF"), 28));
-        TextView title = new TextView(this); title.setText("ASISTENTE BITÁCORA"); title.setTextColor(Color.parseColor("#2DD4BF")); title.setTextSize(18); title.setTypeface(Typeface.DEFAULT_BOLD); title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f)); s1.addView(title);
-        clearBtn = new Button(this); clearBtn.setText("LIMPIAR"); clearBtn.setTextColor(Color.WHITE); clearBtn.setTextSize(11); clearBtn.setBackground(slice(Color.parseColor("#C86D7E"), Color.parseColor("#881337"), 0, 20));
-        clearBtn.setOnClickListener(v -> { prefs.edit().putString("tasks", "[]").apply(); refreshList(); speak("Todo limpio."); }); s1.addView(clearBtn); root.addView(s1);
-        userBadge = new TextView(this); userBadge.setTextColor(Color.parseColor("#C86D7E")); userBadge.setTextSize(13); userBadge.setPadding(12, 12, 12, 12); userBadge.setOnClickListener(v -> { prefs.edit().remove("user_name").apply(); speak("Dime tu nombre."); }); root.addView(userBadge);
-        micBtn = new Button(this); micBtn.setText("DI \"BITÁCORA\" O TOCA AQUÍ"); micBtn.setTextColor(Color.WHITE); micBtn.setTextSize(15); micBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        micBtn.setBackground(slice(Color.parseColor("#C86D7E"), Color.parseColor("#0D9488"), Color.parseColor("#2DD4BF"), 30));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 138); mlp.setMargins(18, 26, 0, 30); micBtn.setLayoutParams(mlp); micBtn.setOnClickListener(v -> startListen()); root.addView(micBtn);
-        LinearLayout s2 = new LinearLayout(this); s2.setOrientation(LinearLayout.VERTICAL); s2.setPadding(26, 22, 26, 22); s2.setBackground(slice(Color.parseColor("#18131A"), Color.parseColor("#101921"), Color.parseColor("#C86D7E"), 28));
-        statusTxt = new TextView(this); statusTxt.setTextColor(Color.parseColor("#2DD4BF")); statusTxt.setTextSize(14); statusTxt.setTypeface(Typeface.DEFAULT_BOLD); s2.addView(statusTxt);
-        replyTxt = new TextView(this); replyTxt.setTextColor(Color.WHITE); replyTxt.setTextSize(15); replyTxt.setPadding(0, 8, 0, 0); s2.addView(replyTxt); root.addView(s2);
-        ScrollView sv = new ScrollView(this); cardsBox = new LinearLayout(this); cardsBox.setOrientation(LinearLayout.VERTICAL); cardsBox.setPadding(16, 30, 0, 0); sv.addView(cardsBox); root.addView(sv);
-        setContentView(root);
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+        try {
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            prefs = getSharedPreferences("bitacora_v6", MODE_PRIVATE);
+            LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.parseColor("#080A10")); root.setPadding(34, 40, 34, 26);
+            LinearLayout s1 = new LinearLayout(this); s1.setGravity(Gravity.CENTER_VERTICAL); s1.setPadding(24, 20, 24, 20); s1.setBackground(slice(Color.parseColor("#111927"), Color.parseColor("#1E121B"), Color.parseColor("#4A90E2"), 24));
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(-1, -2); lp1.setMargins(0, 0, 18, 0); s1.setLayoutParams(lp1);
+            TextView title = new TextView(this); title.setText("ASISTENTE BITÁCORA"); title.setTextColor(Color.parseColor("#60A5FA")); title.setTextSize(18); title.setTypeface(Typeface.DEFAULT_BOLD); title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f)); s1.addView(title);
+            clearBtn = new Button(this); clearBtn.setText("LIMPIAR"); clearBtn.setTextColor(Color.WHITE); clearBtn.setTextSize(11); clearBtn.setBackground(slice(Color.parseColor("#B83B66"), Color.parseColor("#7A1F3D"), 0, 18));
+            clearBtn.setOnClickListener(v -> { prefs.edit().putString("tasks", "[]").apply(); refreshList(); speak("Todo limpio."); }); s1.addView(clearBtn); root.addView(s1);
+            userBadge = new TextView(this); userBadge.setTextColor(Color.parseColor("#E27396")); userBadge.setTextSize(13); userBadge.setPadding(16, 12, 12, 10); userBadge.setOnClickListener(v -> { prefs.edit().remove("user_name").apply(); speak("Dime tu nombre."); }); root.addView(userBadge);
+            micBtn = new Button(this); micBtn.setText("DI \"BITÁCORA\" O TOCA AQUÍ"); micBtn.setTextColor(Color.WHITE); micBtn.setTextSize(15); micBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            micBtn.setBackground(slice(Color.parseColor("#B83B66"), Color.parseColor("#1D4ED8"), Color.parseColor("#60A5FA"), 26));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 136); mlp.setMargins(22, 6, 0, 24); micBtn.setLayoutParams(mlp); micBtn.setOnClickListener(v -> startListen()); root.addView(micBtn);
+            LinearLayout s2 = new LinearLayout(this); s2.setOrientation(LinearLayout.VERTICAL); s2.setPadding(26, 22, 26, 22); s2.setBackground(slice(Color.parseColor("#16111B"), Color.parseColor("#0F172A"), Color.parseColor("#B83B66"), 24));
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2); lp2.setMargins(0, 0, 16, 0); s2.setLayoutParams(lp2);
+            statusTxt = new TextView(this); statusTxt.setTextColor(Color.parseColor("#60A5FA")); statusTxt.setTextSize(14); statusTxt.setTypeface(Typeface.DEFAULT_BOLD); s2.addView(statusTxt);
+            replyTxt = new TextView(this); replyTxt.setTextColor(Color.WHITE); replyTxt.setTextSize(15); replyTxt.setPadding(0, 8, 0, 0); s2.addView(replyTxt); root.addView(s2);
+            ScrollView sv = new ScrollView(this); cardsBox = new LinearLayout(this); cardsBox.setOrientation(LinearLayout.VERTICAL); cardsBox.setPadding(14, 24, 0, 0); sv.addView(cardsBox); root.addView(sv);
+            setContentView(root);
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+            initVoice(); refreshList();
+        } catch (Throwable e) { TextView err = new TextView(this); err.setText("Error: " + e); setContentView(err); }
+    }
+    private void initVoice() {
         tts = new TextToSpeech(this, st -> {
             if (st == TextToSpeech.SUCCESS) {
                 tts.setLanguage(new Locale("es", "MX"));
@@ -66,17 +73,18 @@ public class MainActivity extends Activity implements RecognitionListener {
                 userBadge.setText(un.isEmpty() ? "Perfil: Sin nombre (toca para cambiar)" : "Perfil: " + un + " (toca para cambiar)");
                 if (am != null && !am.isEmpty()) { getIntent().removeExtra("ALARM_MSG"); triggerAlert(am); }
                 else if (un.isEmpty()) speak("Hola, ¿cómo te llamas?");
-                else speak("Listo " + un + ", di Bitácora o dime qué necesitas.");
+                else speak("Listo " + un + ", te escucho.");
             }
         });
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this); recognizer.setRecognitionListener(this);
-        speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
-        speechIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L);
-        refreshList();
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this); recognizer.setRecognitionListener(this);
+            speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+            speechIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L);
+        } catch (Throwable ignored) {}
     }
     private void triggerAlert(String msg) { try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(VibrationEffect.createOneShot(1200, VibrationEffect.DEFAULT_AMPLITUDE)); } catch (Throwable ignored) {} speak("Atención " + prefs.getString("user_name", "Erick") + ", " + msg); }
     private void speak(String t) { runOnUiThread(() -> replyTxt.setText(t)); if (tts != null) { Bundle b = new Bundle(); b.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "u"); b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM); tts.speak(t, TextToSpeech.QUEUE_FLUSH, b, "u"); } }
-    private void startListen() { if (isSpeaking || isPaused || isListening) return; isListening = true; runOnUiThread(() -> { statusTxt.setText("ESCUCHANDO..."); micBtn.setText("ESCUCHANDO TU VOZ..."); }); try { recognizer.startListening(speechIntent); } catch (Throwable e) { isListening = false; } }
+    private void startListen() { if (isSpeaking || isPaused || isListening || recognizer == null) return; isListening = true; runOnUiThread(() -> { statusTxt.setText("ESCUCHANDO..."); micBtn.setText("ESCUCHANDO TU VOZ..."); }); try { recognizer.startListening(speechIntent); } catch (Throwable e) { isListening = false; } }
     @Override public void onResults(Bundle r) {
         isListening = false; ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         String heard = (m != null && !m.isEmpty()) ? m.get(0).trim() : ""; if (heard.length() < 2) { if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 200); return; }
@@ -116,7 +124,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                 JSONObject t = arr.getJSONObject(i); long rem = (t.getLong("tr") - now) / 1000;
                 if (rem <= 0) { triggerAlert(t.getString("text")); continue; }
                 keep.put(t); TextView tv = new TextView(this); tv.setText(String.format(Locale.getDefault(), "⏳ %02d:%02d  •  %s", rem / 60, rem % 60, t.getString("text")));
-                tv.setTextColor(Color.WHITE); tv.setTextSize(16); tv.setPadding(28, 24, 28, 24); tv.setBackground(slice(Color.parseColor("#1E151B"), Color.parseColor("#101921"), Color.parseColor("#2DD4BF"), 24));
+                tv.setTextColor(Color.WHITE); tv.setTextSize(16); tv.setPadding(28, 24, 28, 24); tv.setBackground(slice(Color.parseColor("#111927"), Color.parseColor("#1E121B"), Color.parseColor("#4A90E2"), 22));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 0, 0, 18); tv.setLayoutParams(lp); cardsBox.addView(tv);
             }
             prefs.edit().putString("tasks", keep.toString()).apply();
@@ -124,7 +132,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     }
     @Override protected void onNewIntent(Intent ni) { super.onNewIntent(ni); String am = ni != null ? ni.getStringExtra("ALARM_MSG") : null; if (am != null && !am.isEmpty()) triggerAlert(am); }
     @Override protected void onResume() { super.onResume(); isPaused = false; handler.post(ticker); if (!isSpeaking && !isListening) handler.postDelayed(this::startListen, 300); }
-    @Override protected void onPause() { super.onPause(); isPaused = true; isListening = false; handler.removeCallbacks(ticker); try { recognizer.cancel(); } catch (Throwable ignored) {} }
+    @Override protected void onPause() { super.onPause(); isPaused = true; isListening = false; handler.removeCallbacks(ticker); try { if (recognizer != null) recognizer.cancel(); } catch (Throwable ignored) {} }
     @Override public void onError(int e) { isListening = false; if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 300); }
-    @Override public void onReadyForSpeech(Bundle p) {} @Override public void onBeginningOfSpeech() {} @Override public void onRmsChanged(float r) {} @Override public void onBufferReceived(byte b) {} @Override public void onEndOfSpeech() {} @Override public void onPartialResults(Bundle p) {} @Override public void onEvent(int t, Bundle p) {}
+    @Override public void onReadyForSpeech(Bundle p) {} @Override public void onBeginningOfSpeech() {} @Override public void onRmsChanged(float r) {} @Override public void onBufferReceived(byte[] b) {} @Override public void onEndOfSpeech() {} @Override public void onPartialResults(Bundle p) {} @Override public void onEvent(int t, Bundle p) {}
 }
