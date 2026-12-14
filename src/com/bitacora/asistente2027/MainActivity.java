@@ -191,3 +191,58 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override public void onError(int e) { isListening = false; if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 300); }
     @Override public void onReadyForSpeech(Bundle p) {} @Override public void onBeginningOfSpeech() {} @Override public void onRmsChanged(float r) {} @Override public void onBufferReceived(byte[] b) {} @Override public void onEndOfSpeech() {} @Override public void onPartialResults(Bundle p) {} @Override public void onEvent(int t, Bundle p) {}
 }
+    private void triggerAlert(String msg) { try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(VibrationEffect.createOneShot(1200, VibrationEffect.DEFAULT_AMPLITUDE)); } catch (Throwable ignored) {} speak("Atención " + prefs.getString("user_name", "Erick") + ", " + msg); }
+    private void speak(String t) { runOnUiThread(() -> replyTxt.setText(t)); if (tts != null) { Bundle b = new Bundle(); b.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "u"); b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM); tts.speak(t, TextToSpeech.QUEUE_FLUSH, b, "u"); } }
+    private void startListen() { if (isSpeaking || isPaused || isListening || recognizer == null) return; isListening = true; runOnUiThread(() -> { statusTxt.setText("ESCUCHANDO..."); micBtn.setText("ESCUCHANDO TU VOZ..."); }); try { recognizer.startListening(speechIntent); } catch (Throwable e) { isListening = false; } }
+    @Override public void onResults(Bundle r) {
+        isListening = false; ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        String heard = (m != null && !m.isEmpty()) ? m.get(0).trim() : ""; if (heard.length() < 2) { if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 200); return; }
+        String un = prefs.getString("user_name", "");
+        if (un.isEmpty()) { String nm = heard.replaceAll("(?i).*(me llamo|soy|mi nombre es)\\s+", "").trim(); if (nm.matches("(?i)(eric|aric|erik|heric|erick).*")) nm = "Erick"; prefs.edit().putString("user_name", nm).apply(); userBadge.setText("Perfil: " + nm + " (toca para cambiar)"); speak("Mucho gusto " + nm + ", ¿en qué te ayudo?"); return; }
+        statusTxt.setText("PROCESANDO: " + heard); askGemini(heard, un);
+    }
+    private void askGemini(String heard, String un) {
+        new Thread(() -> {
+            try {
+                String prompt = "Asistente Bitácora para " + un + ". Usuario dijo: " + heard + ". Responde SOLO JSON: {\"accion\":\"agregar|borrar_todo|responder\",\"texto\":\"tarea corta\",\"segundos\":20,\"respuesta\":\"confirmacion corta a " + un + "\"}. Si dice 'en X segundos/minutos', calcula segundos exactos.";
+                HttpURLConnection c = (HttpURLConnection) new URL(new String(Base64.decode(URL_B64, 0), "UTF-8") + API_KEY.trim()).openConnection();
+                c.setRequestMethod("POST"); c.setRequestProperty("Content-Type", "application/json"); c.setDoOutput(true);
+                String body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt))))).toString();
+                try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+                BufferedReader br = new BufferedReader(new InputStreamReader(c.getResponseCode() < 300 ? c.getInputStream() : c.getErrorStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder(); String l; while ((l = br.readLine()) != null) sb.append(l); br.close();
+                String raw = new JSONObject(sb.toString()).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
+                JSONObject res = new JSONObject(raw.substring(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+                String acc = res.optString("accion", "responder");
+                if ("borrar_todo".equals(acc)) prefs.edit().putString("tasks", "[]").apply();
+                else if ("agregar".equals(acc)) {
+                    int seg = Math.max(5, res.optInt("segundos", 20)); long tr = System.currentTimeMillis() + seg * 1000L;
+                    JSONArray arr = new JSONArray(prefs.getString("tasks", "[]")); arr.put(new JSONObject().put("text", res.optString("texto", heard)).put("tr", tr)); prefs.edit().putString("tasks", arr.toString()).apply();
+                    PendingIntent pi = PendingIntent.getBroadcast(this, (int)(tr % 100000), new Intent(this, AlarmReceiver.class).putExtra("MSG", res.optString("texto", heard)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE); try { am.setAlarmClock(new AlarmManager.AlarmClockInfo(tr, pi), pi); } catch (Throwable t) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi); }
+                }
+                runOnUiThread(this::refreshList); speak(res.optString("respuesta", "Listo " + un + "."));
+            } catch (Throwable e) { speak("Intenta de nuevo, " + un + "."); }
+        }).start();
+    }
+    private void refreshList() {
+        cardsBox.removeAllViews();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString("tasks", "[]")), keep = new JSONArray(); long now = System.currentTimeMillis();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject t = arr.getJSONObject(i); long rem = (t.getLong("tr") - now) / 1000;
+                if (rem <= 0) { triggerAlert(t.getString("text")); continue; }
+                keep.put(t); TextView tv = new TextView(this); tv.setText(String.format(Locale.getDefault(), "⏳ %02d:%02d  •  %s", rem / 60, rem % 60, t.getString("text")));
+                tv.setTextColor(Color.WHITE); tv.setTextSize(16); tv.setPadding(28, 24, 28, 24);
+                tv.setBackground(chromeSlice(Color.parseColor("#181B24"), Color.parseColor("#2E3442"), Color.parseColor("#14171F"), Color.parseColor("#C86D7E"), 22));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 0, 0, 18); tv.setLayoutParams(lp); cardsBox.addView(tv);
+            }
+            prefs.edit().putString("tasks", keep.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+    @Override protected void onNewIntent(Intent ni) { super.onNewIntent(ni); String am = ni != null ? ni.getStringExtra("ALARM_MSG") : null; if (am != null && !am.isEmpty()) triggerAlert(am); }
+    @Override protected void onResume() { super.onResume(); isPaused = false; handler.post(ticker); if (!isSpeaking && !isListening) handler.postDelayed(this::startListen, 300); }
+    @Override protected void onPause() { super.onPause(); isPaused = true; isListening = false; handler.removeCallbacks(ticker); try { if (recognizer != null) recognizer.cancel(); } catch (Throwable ignored) {} }
+    @Override public void onError(int e) { isListening = false; if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 300); }
+    @Override public void onReadyForSpeech(Bundle p) {} @Override public void onBeginningOfSpeech() {} @Override public void onRmsChanged(float r) {} @Override public void onBufferReceived(byte[] b) {} @Override public void onEndOfSpeech() {} @Override public void onPartialResults(Bundle p) {} @Override public void onEvent(int t, Bundle p) {}
+}
