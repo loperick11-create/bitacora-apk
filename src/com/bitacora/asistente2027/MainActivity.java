@@ -36,9 +36,9 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try {
-            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+            try { if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); } } catch (Throwable ignored) {}
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-            prefs = getSharedPreferences("bitacora_v6", MODE_PRIVATE);
+            prefs = getSharedPreferences("bitacora_v6", MODE_PRIVATE); setTheme(android.R.style.Theme_DeviceDefault_NoActionBar);
             LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.parseColor("#080A10")); root.setPadding(34, 40, 34, 26);
             LinearLayout s1 = new LinearLayout(this); s1.setGravity(Gravity.CENTER_VERTICAL); s1.setPadding(24, 20, 24, 20); s1.setBackground(slice(Color.parseColor("#111927"), Color.parseColor("#1E121B"), Color.parseColor("#4A90E2"), 24));
             LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(-1, -2); lp1.setMargins(0, 0, 18, 0); s1.setLayoutParams(lp1);
