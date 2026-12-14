@@ -21,8 +21,8 @@ jobs:
           mkdir -p build/flat
           "$BT/aapt2" compile --dir res -o build/flat/
           "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml --java build build/flat/*.flat
-          javac --release 11 -cp "$SDK" -d build src/com/bitacora/asistente2027/*.java
-          "$BT/d8" --lib "$SDK" --output build build/com/bitacora/asistente2027/*.class
+          javac --release 11 -cp "$SDK" -d build $(find src -name "*.java")
+          "$BT/d8" --lib "$SDK" --output build $(find build -name "*.class")
           cd build && zip -qj unaligned.apk classes.dex && cd ..
           "$BT/zipalign" -f -p 4 build/unaligned.apk build/aligned.apk
           "$BT/apksigner" sign --ks bitacora.jks --ks-pass pass:123456 --out BitacoraNativa.apk build/aligned.apk
