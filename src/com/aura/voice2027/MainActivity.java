@@ -1,4 +1,4 @@
-package com.bitacora.app;
+package com.aura.voice2027;
 import android.Manifest;
 import android.app.*;
 import android.content.*;
