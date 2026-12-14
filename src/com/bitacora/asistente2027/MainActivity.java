@@ -46,11 +46,11 @@ public class MainActivity extends Activity implements RecognitionListener {
         userBadge = new TextView(this); userBadge.setTextColor(Color.parseColor("#C86D7E")); userBadge.setTextSize(13); userBadge.setPadding(12, 12, 12, 12); userBadge.setOnClickListener(v -> { prefs.edit().remove("user_name").apply(); speak("Dime tu nombre."); }); root.addView(userBadge);
         micBtn = new Button(this); micBtn.setText("DI \"BITÁCORA\" O TOCA AQUÍ"); micBtn.setTextColor(Color.WHITE); micBtn.setTextSize(15); micBtn.setTypeface(Typeface.DEFAULT_BOLD);
         micBtn.setBackground(slice(Color.parseColor("#C86D7E"), Color.parseColor("#0D9488"), Color.parseColor("#2DD4BF"), 30));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 138); mlp.setMargins(0, 6, 0, 22); micBtn.setLayoutParams(mlp); micBtn.setOnClickListener(v -> startListen()); root.addView(micBtn);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 138); mlp.setMargins(18, 26, 0, 30); micBtn.setLayoutParams(mlp); micBtn.setOnClickListener(v -> startListen()); root.addView(micBtn);
         LinearLayout s2 = new LinearLayout(this); s2.setOrientation(LinearLayout.VERTICAL); s2.setPadding(26, 22, 26, 22); s2.setBackground(slice(Color.parseColor("#18131A"), Color.parseColor("#101921"), Color.parseColor("#C86D7E"), 28));
         statusTxt = new TextView(this); statusTxt.setTextColor(Color.parseColor("#2DD4BF")); statusTxt.setTextSize(14); statusTxt.setTypeface(Typeface.DEFAULT_BOLD); s2.addView(statusTxt);
         replyTxt = new TextView(this); replyTxt.setTextColor(Color.WHITE); replyTxt.setTextSize(15); replyTxt.setPadding(0, 8, 0, 0); s2.addView(replyTxt); root.addView(s2);
-        ScrollView sv = new ScrollView(this); cardsBox = new LinearLayout(this); cardsBox.setOrientation(LinearLayout.VERTICAL); cardsBox.setPadding(0, 22, 0, 0); sv.addView(cardsBox); root.addView(sv);
+        ScrollView sv = new ScrollView(this); cardsBox = new LinearLayout(this); cardsBox.setOrientation(LinearLayout.VERTICAL); cardsBox.setPadding(16, 30, 0, 0); sv.addView(cardsBox); root.addView(sv);
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
         tts = new TextToSpeech(this, st -> {
@@ -81,7 +81,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         isListening = false; ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         String heard = (m != null && !m.isEmpty()) ? m.get(0).trim() : ""; if (heard.length() < 2) { if (!isPaused && !isSpeaking) handler.postDelayed(this::startListen, 200); return; }
         String un = prefs.getString("user_name", "");
-        if (un.isEmpty()) { String nm = heard.replaceAll("(?i).*(me llamo|soy|mi nombre es)\\s+", "").trim(); if (nm.equalsIgnoreCase("eric")) nm = "Erick"; prefs.edit().putString("user_name", nm).apply(); userBadge.setText("Perfil: " + nm + " (toca para cambiar)"); speak("Mucho gusto " + nm + ", ¿en qué te ayudo?"); return; }
+        if (un.isEmpty()) { String nm = heard.replaceAll("(?i).*(me llamo|soy|mi nombre es)\\s+", "").trim(); if (nm.matches("(?i)(eric|aric|erik|heric|erick).*")) nm = "Erick"; prefs.edit().putString("user_name", nm).apply(); userBadge.setText("Perfil: " + nm + " (toca para cambiar)"); speak("Mucho gusto " + nm + ", ¿en qué te ayudo?"); return; }
         statusTxt.setText("PROCESANDO: " + heard); askGemini(heard, un);
     }
     private void askGemini(String heard, String un) {
