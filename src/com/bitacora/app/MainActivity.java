@@ -322,8 +322,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class).putExtra("MSG", msg).putExtra("TASK_ID", id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         long tr = System.currentTimeMillis() + (sec * 1000L);
         if (am != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
-            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
+            try { am.setAlarmClock(new AlarmManager.AlarmClockInfo(tr, pi), pi); } catch (Throwable t) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi); }
         }
     }
 
