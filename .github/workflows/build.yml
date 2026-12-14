@@ -13,12 +13,13 @@ jobs:
         env:
           GKEY: ${{ secrets.GEMINI_KEY }}
         run: |
-          python3 -c 'import os; s=open("src/com/bitacora/app/MainActivity.java").read(); open("src/com/bitacora/app/MainActivity.java","w").write(s.replace("__SECRET_KEY__", os.environ["GKEY"].strip()))'
+          python3 -c 'import os; p="src/com/bitacora/app/MainActivity.java"; open(p,"w").write(open(p).read().replace("__SECRET_KEY__", os.environ["GKEY"].strip()))'
       - name: Compile & Sign APK
         run: |
           SDK=$(ls -d "$ANDROID_HOME/platforms/android-"* | tail -n 1)/android.jar
           BT=$(ls -d "$ANDROID_HOME/build-tools/"* | tail -n 1)
-          mkdir -p build && "$BT/aapt2" compile --dir res -o build/res.zip
+          mkdir -p build
+          "$BT/aapt2" compile --dir res -o build/res.zip
           "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml -R build/res.zip --auto-add-overlay --java build
           javac --release 11 -cp "$SDK" -d build src/com/bitacora/app/*.java
           "$BT/d8" --lib "$SDK" --output build build/com/bitacora/app/*.class
