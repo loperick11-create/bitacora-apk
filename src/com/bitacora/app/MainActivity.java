@@ -397,6 +397,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override public void onError(int e) { isListening = false; if (!isSpeaking && !isPaused) handler.postDelayed(this::startListen, 300); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
+    @Override protected void onNewIntent(Intent ni) { super.onNewIntent(ni); setIntent(ni); String am = ni != null ? ni.getStringExtra("ALARM_MSG") : null; if (am != null && !am.isEmpty()) { ni.removeExtra("ALARM_MSG"); speak("Atención, " + am); } }
     @Override protected void onResume() { super.onResume(); isPaused = false; handler.post(ticker); if (!isSpeaking && !isListening) handler.postDelayed(this::startListen, 300); }
     @Override protected void onPause() { super.onPause(); isPaused = true; isListening = false; orderMode = false; handler.removeCallbacks(ticker); try { if (recognizer != null) recognizer.cancel(); } catch (Exception ignored) {} }
     @Override protected void onDestroy() { if (recognizer != null) recognizer.destroy(); if (tts != null) tts.shutdown(); super.onDestroy(); }

@@ -18,8 +18,8 @@ jobs:
         run: |
           SDK=$(ls -d "$ANDROID_HOME/platforms/android-"* | tail -n 1)/android.jar
           BT=$(ls -d "$ANDROID_HOME/build-tools/"* | tail -n 1)
-          mkdir -p build
-          "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml --java build
+          mkdir -p build && "$BT/aapt2" compile --dir res -o build/res.zip
+          "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml -R build/res.zip --auto-add-overlay --java build
           javac --release 11 -cp "$SDK" -d build src/com/bitacora/app/*.java
           "$BT/d8" --lib "$SDK" --output build build/com/bitacora/app/*.class
           cd build && zip -qj unaligned.apk classes.dex && cd ..
