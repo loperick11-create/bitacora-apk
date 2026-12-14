@@ -21,7 +21,7 @@ import java.util.*;
 
 public class MainActivity extends Activity implements RecognitionListener {
     private static final String API_KEY = "__SECRET_KEY__";
-    private static final String URL_B64 = "aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9";
+    private static final String URL_B64 = "aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMy41LWZsYXNoLWxpdGU6Z2VuZXJhdGVDb250ZW50P2tleT0=";
     private TextView statusTxt, replyTxt, badgeTxt;
     private Button micBtn, clearBtn;
     private LinearLayout cardsBox;
