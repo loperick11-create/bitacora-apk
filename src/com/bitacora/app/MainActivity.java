@@ -227,6 +227,173 @@ public class MainActivity extends Activity implements RecognitionListener {
         replyTxt.setText("Tu: " + cmd);
         askGemini(cmd, name);
     }
+    private void askGemini(String heard, String name) {
+        new Thread(() -> {
+            try {
+                TimeZone tz = TimeZone.getDefault();
+                SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd 'de' MMMM 'de' yyyy, HH:mm:ss", new Locale("es", "MX"));
+                sdf.setTimeZone(tz);
+                String nowInfo = sdf.format(new Date()) + " (" + tz.getID() + ")";
+                String emptyArr = "[" + "]";
+                JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
+                StringBuilder list = new StringBuilder();
+                for (int i = 0; i < tasks.length(); i++) {
+                    JSONObject t = tasks.getJSONObject(i);
+                    list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
+                }
+                String prompt = "Asistente personal Aura para " + name + ". Hora actual: " + nowInfo + ". Usuario dijo: " + heard + ". Pendientes: " + list.toString() +
+                    " Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso, segundos), id_borrar (int), respuesta (string).";
+
+                String base = new String(Base64.decode(URL_B64, Base64.DEFAULT), "UTF-8");
+                HttpURLConnection c = (HttpURLConnection) new URL(base + API_KEY.trim()).openConnection();
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                c.setDoOutput(true);
+                JSONObject body = new JSONObject().put("contents", new JSONArray().put(
+                    new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))));
+                try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+
+                int code = c.getResponseCode();
+                InputStream is = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+                BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+                StringBuilder sb = new StringBuilder(); String l;
+                while ((l = br.readLine()) != null) sb.append(l);
+                br.close();
+
+                if (code < 200 || code >= 300) {
+                    String msg = "Error API (" + code + "): actualiza GEMINI_KEY con tu clave AIzaSy.";
+                    prefs.edit().putString("last_reply", msg).apply();
+                    handler.post(() -> { replyTxt.setText(msg); startListen(); });
+                    return;
+                }
+                String txt = new JSONObject(sb.toString()).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
+                txt = txt.substring(txt.indexOf("{"), txt.lastIndexOf("}") + 1);
+                JSONObject ai = new JSONObject(txt);
+                String acc = ai.optString("accion", "responder"), resp = ai.optString("respuesta", "Listo.");
+                if ("agregar".equals(acc)) {
+                    JSONArray arr = ai.optJSONArray("tareas");
+                    if (arr != null) {
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject it = arr.getJSONObject(i);
+                            String t = it.optString("texto", "").trim();
+                            String av = it.optString("aviso", "Oye " + name + ", acuerdate de " + t).trim();
+                            long seg = it.optLong("segundos", 0);
+                            if (!t.isEmpty()) {
+                                int id = (int) (System.currentTimeMillis() % 1000000) + i;
+                                long due = seg > 0 ? System.currentTimeMillis() + (seg * 1000L) : 0;
+                                tasks.put(new JSONObject().put("id", id).put("text", t).put("due_ms", due));
+                                if (seg > 0) scheduleAlarm(id, av, seg);
+                            }
+                        }
+                        prefs.edit().putString("tasks_json", tasks.toString()).apply();
+                        handler.post(this::refreshList);
+                    }
+                    speak(resp);
+                } else if ("borrar_todo".equals(acc)) { clearAll(); speak(resp); }
+                else if ("borrar_uno".equals(acc)) { int tid = ai.optInt("id_borrar", -1); if (tid != -1) { cancelAlarm(tid); removeById(tid); } speak(resp); }
+                else { speak(resp); }
+            } catch (Exception e) { handler.post(() -> { replyTxt.setText("Error: " + e.getMessage()); startListen(); }); }
+        }).start();
+    }
+
+    private void clearAll() {
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
+            for (int i = 0; i < tasks.length(); i++) cancelAlarm(tasks.getJSONObject(i).getInt("id"));
+            prefs.edit().putString("tasks_json", emptyArr).apply();
+            handler.post(this::refreshList);
+        } catch (Exception ignored) {}
+    }
+
+    private void removeById(int id) {
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr)), up = new JSONArray();
+            for (int i = 0; i < tasks.length(); i++) if (tasks.getJSONObject(i).getInt("id") != id) up.put(tasks.getJSONObject(i));
+            prefs.edit().putString("tasks_json", up.toString()).apply();
+            handler.post(this::refreshList);
+        } catch (Exception ignored) {}
+    }
+
+    private void scheduleAlarm(int id, String msg, long sec) {
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class).putExtra("MSG", msg).putExtra("TASK_ID", id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long tr = System.currentTimeMillis() + (sec * 1000L);
+        if (am != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
+            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
+        }
+    }
+
+    private void cancelAlarm(int id) {
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (am != null) am.cancel(pi);
+    }
+
+    private void refreshList() {
+        String name = prefs.getString("user_name", "");
+        statusTxt.setText(name.isEmpty() ? "CALIBRANDO VOZ..." : "ASISTENTE DE " + name.toUpperCase());
+        replyTxt.setText(prefs.getString("last_reply", "Di Aura o Bitacora para comenzar."));
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray arr = new JSONArray(prefs.getString("tasks_json", emptyArr)), active = new JSONArray();
+            long now = System.currentTimeMillis();
+            boolean changed = false;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject t = arr.getJSONObject(i);
+                long due = t.optLong("due_ms", 0);
+                if (due > 0 && due <= now) changed = true; else active.put(t);
+            }
+            if (changed) prefs.edit().putString("tasks_json", active.toString()).apply();
+            cardsBox.removeAllViews();
+            if (active.length() == 0) {
+                TextView empty = new TextView(this);
+                empty.setText("Sin pendientes activos.");
+                empty.setTextColor(Color.parseColor("#64748B"));
+                empty.setTextSize(15);
+                cardsBox.addView(empty);
+                return;
+            }
+            for (int i = 0; i < active.length(); i++) {
+                JSONObject t = active.getJSONObject(i);
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(32, 24, 32, 24);
+                card.setBackground(pill(Color.parseColor("#111827"), Color.parseColor("#1E1B4B"), Color.parseColor("#6366F1"), 28));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+                clp.setMargins(0, 0, 0, 18);
+                card.setLayoutParams(clp);
+                TextView tv = new TextView(this);
+                tv.setText(t.getString("text"));
+                tv.setTextColor(Color.WHITE);
+                tv.setTextSize(16);
+                tv.setTypeface(Typeface.DEFAULT_BOLD);
+                card.addView(tv);
+                long due = t.optLong("due_ms", 0);
+                if (due > 0) {
+                    long rem = (due - now) / 1000;
+                    long d = rem / 86400, h = (rem % 86400) / 3600, m = (rem % 3600) / 60, s = rem % 60;
+                    String clock = d > 0 ? String.format("%dd %02dh %02dm %02ds", d, h, m, s)
+                        : (h > 0 ? String.format("%02dh %02dm %02ds", h, m, s) : String.format("%02dm %02ds", m, s));
+                    TextView tm = new TextView(this);
+                    tm.setText("TIEMPO RESTANTE: " + clock);
+                    tm.setTextColor(Color.parseColor("#00F5D4"));
+                    tm.setTextSize(12);
+                    tm.setPadding(0, 10, 0, 0);
+                    card.addView(tm);
+                }
+                cardsBox.addView(card);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override public void onReadyForSpeech(Bundle p) {}
+    @Override public void onBeginningOfSpeech() {}
+    @Override public void onRmsChanged(float r) {}
+    @Override public void onBufferReceived(byte[] b) {}
     @Override public void onEndOfSpeech() { isListening = false; }
     @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::startListen, 200); }
     @Override public void onPartialResults(Bundle p) {}
