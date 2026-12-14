@@ -13,7 +13,7 @@ jobs:
         env:
           GKEY: ${{ secrets.GEMINI_KEY }}
         run: |
-          python3 -c 'import os; p="src/com/aura/voice2027/MainActivity.java"; open(p,"w").write(open(p).read().replace("__SECRET_KEY__", os.environ["GKEY"].strip()))'
+          python3 -c 'import os; p="src/com/aura/executive2027/MainActivity.java"w").write(open(p).read().replace("__SECRET_KEY__", os.environ["GKEY"].strip()))'
       - name: Compile & Sign APK
         run: |
           SDK=$(ls -d "$ANDROID_HOME/platforms/android-"* | tail -n 1)/android.jar
@@ -21,8 +21,8 @@ jobs:
           mkdir -p build/flat
           "$BT/aapt2" compile --dir res -o build/flat/
           "$BT/aapt2" link -o build/unaligned.apk -I "$SDK" --manifest AndroidManifest.xml --java build build/flat/*.flat
-          javac --release 11 -cp "$SDK" -d build src/com/aura/voice2027/*.java
-          "$BT/d8" --lib "$SDK" --output build build/com/aura/voice2027/*.class
+          javac --release 11 -cp "$SDK" -d build src/com/aura/executive2027/*.java
+          "$BT/d8" --lib "$SDK" --output build build/com/aura/executive2027/*.class
           cd build && zip -qj unaligned.apk classes.dex && cd ..
           "$BT/zipalign" -f -p 4 build/unaligned.apk build/aligned.apk
           "$BT/apksigner" sign --ks bitacora.jks --ks-pass pass:123456 --out BitacoraNativa.apk build/aligned.apk
