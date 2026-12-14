@@ -347,3 +347,136 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override protected void onPause() { super.onPause(); handler.removeCallbacks(ticker); }
     @Override protected void onDestroy() { if (recognizer != null) recognizer.destroy(); if (tts != null) tts.shutdown(); super.onDestroy(); }
 }
+    @Override public void onResults(Bundle results) {
+        isListening = false;
+        if (isSpeaking) return;
+        ArrayList<String> m = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (m == null || m.isEmpty() || m.get(0).trim().isEmpty()) {
+            handler.postDelayed(this::startListen, 150);
+            return;
+        }
+        String heard = m.get(0).trim();
+        String name = prefs.getString("user_name", "");
+        if (name.isEmpty()) {
+            String cn = heard.replaceAll("(?i)(me llamo|soy|mi nombre es|hola|bitacora)", "").trim();
+            if (cn.length() < 2) cn = "Erick";
+            cn = cn.substring(0, 1).toUpperCase() + cn.substring(1);
+            if (cn.equalsIgnoreCase("eric")) cn = "Erick";
+            prefs.edit().putString("user_name", cn).apply();
+            speak("Mucho gusto, " + cn + ". Di Bitacora cuando me necesites.");
+            return;
+        }
+        if (!orderMode && !heard.toLowerCase().contains("bitacora") && !heard.toLowerCase().contains("bitácora")) {
+            handler.postDelayed(this::startListen, 150);
+            return;
+        }
+        String cmd = heard.replaceAll("(?i)bit[aá]cora[,.:;\\s]*", "").trim();
+        if (cmd.isEmpty()) {
+            orderMode = true;
+            speak("Dime, " + name + ".");
+            return;
+        }
+        orderMode = false;
+        setBtn("PROCESANDO...", "#2B2D42");
+        replyTxt.setText("Tu: " + cmd);
+        askGemini(cmd, name);
+    }
+
+    private void askGemini(String heard, String name) {
+        new Thread(() -> {
+            try {
+                TimeZone tz = TimeZone.getDefault();
+                SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd 'de' MMMM 'de' yyyy, HH:mm:ss", new Locale("es", "MX"));
+                sdf.setTimeZone(tz);
+                String nowInfo = sdf.format(new Date()) + " (" + tz.getID() + ")";
+                String emptyArr = "[" + "]";
+                JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
+                StringBuilder list = new StringBuilder();
+                for (int i = 0; i < tasks.length(); i++) {
+                    JSONObject t = tasks.getJSONObject(i);
+                    list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
+                }
+                String prompt = "Asistente personal de " + name + ". Hora actual: " + nowInfo + ". Usuario dijo: " + heard + ". Pendientes: " + list.toString() +
+                    " Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso, segundos), id_borrar (int), respuesta (string).";
+    private void clearAll() {
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr));
+            for (int i = 0; i < tasks.length(); i++) cancelAlarm(tasks.getJSONObject(i).getInt("id"));
+            prefs.edit().putString("tasks_json", emptyArr).apply();
+            handler.post(this::refreshList);
+        } catch (Exception ignored) {}
+    }
+
+    private void removeById(int id) {
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray tasks = new JSONArray(prefs.getString("tasks_json", emptyArr)), up = new JSONArray();
+            for (int i = 0; i < tasks.length(); i++) if (tasks.getJSONObject(i).getInt("id") != id) up.put(tasks.getJSONObject(i));
+            prefs.edit().putString("tasks_json", up.toString()).apply();
+            handler.post(this::refreshList);
+        } catch (Exception ignored) {}
+    }
+
+    private void scheduleAlarm(int id, String msg, long sec) {
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class).putExtra("MSG", msg).putExtra("TASK_ID", id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long tr = System.currentTimeMillis() + (sec * 1000L);
+        if (am != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
+            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tr, pi);
+        }
+    }
+
+    private void cancelAlarm(int id) {
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        PendingIntent pi = PendingIntent.getBroadcast(this, id, new Intent(this, AlarmReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (am != null) am.cancel(pi);
+    }
+
+    private void refreshList() {
+        String name = prefs.getString("user_name", "");
+        statusTxt.setText(name.isEmpty() ? "Escuchando tu nombre..." : "Asistente de " + name + " - En guardia");
+        replyTxt.setText("Bitacora: " + prefs.getString("last_reply", "Di Bitacora para hablar."));
+        try {
+            String emptyArr = "[" + "]";
+            JSONArray arr = new JSONArray(prefs.getString("tasks_json", emptyArr)), active = new JSONArray();
+            long now = System.currentTimeMillis();
+            boolean changed = false;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject t = arr.getJSONObject(i);
+                long due = t.optLong("due_ms", 0);
+                if (due > 0 && due <= now) changed = true; else active.put(t);
+            }
+            if (changed) prefs.edit().putString("tasks_json", active.toString()).apply();
+            if (active.length() == 0) { listTxt.setText("Sin pendientes por ahora."); return; }
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < active.length(); i++) {
+                JSONObject t = active.getJSONObject(i);
+                out.append("- ").append(t.getString("text")).append("\n");
+                long due = t.optLong("due_ms", 0);
+                if (due > 0) {
+                    long rem = (due - now) / 1000;
+                    long d = rem / 86400, h = (rem % 86400) / 3600, m = (rem % 3600) / 60, s = rem % 60;
+                    String clock = d > 0 ? String.format("%dd %02dh %02dm %02ds", d, h, m, s)
+                        : (h > 0 ? String.format("%02dh %02dm %02ds", h, m, s) : String.format("%02dm %02ds", m, s));
+                    out.append("  Tiempo: ").append(clock).append("\n");
+                }
+                out.append("\n");
+            }
+            listTxt.setText(out.toString());
+        } catch (Exception ignored) {}
+    }
+
+    @Override public void onReadyForSpeech(Bundle p) {}
+    @Override public void onBeginningOfSpeech() {}
+    @Override public void onRmsChanged(float r) {}
+    @Override public void onBufferReceived(byte[] b) {}
+    @Override public void onEndOfSpeech() { isListening = false; }
+    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::startListen, 200); }
+    @Override public void onPartialResults(Bundle p) {}
+    @Override public void onEvent(int t, Bundle p) {}
+    @Override protected void onResume() { super.onResume(); handler.post(ticker); }
+    @Override protected void onPause() { super.onPause(); handler.removeCallbacks(ticker); }
+    @Override protected void onDestroy() { if (recognizer != null) recognizer.destroy(); if (tts != null) tts.shutdown(); super.onDestroy(); }
+}
