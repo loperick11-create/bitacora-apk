@@ -242,7 +242,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                     list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
                 }
                 String prompt = "Asistente personal Aura para " + name + ". Hora actual: " + nowInfo + ". Usuario dijo: " + heard + ". Pendientes: " + list.toString() +
-                    " Si el texto es ruido ininteligible o sin orden clara, usa accion responder y respuesta vacia. Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso, segundos), id_borrar (int), respuesta (string).";
+                    " Si el texto es ruido ininteligible o sin orden clara, usa accion responder y respuesta vacia. Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso hora HH:mm, segundos int obligatorio si hay tiempo relativo ej 20 para 20 segundos), id_borrar (int), respuesta (string).";
 
                 String base = new String(Base64.decode(URL_B64, Base64.DEFAULT), "UTF-8");
                 HttpURLConnection c = (HttpURLConnection) new URL(base + API_KEY.trim()).openConnection();
