@@ -30,7 +30,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     private Intent speechIntent;
     private TextToSpeech tts;
     private Handler handler = new Handler(Looper.getMainLooper());
-    private boolean isListening = false, isSpeaking = false, orderMode = false;
+    private boolean isListening = false, isSpeaking = false, orderMode = false, isPaused = false;
 
     private Runnable ticker = new Runnable() {
         @Override public void run() { refreshList(); handler.postDelayed(this, 1000); }
@@ -242,7 +242,7 @@ public class MainActivity extends Activity implements RecognitionListener {
                     list.append(i + 1).append(". [ID:").append(t.getInt("id")).append("] ").append(t.getString("text")).append("\n");
                 }
                 String prompt = "Asistente personal Aura para " + name + ". Hora actual: " + nowInfo + ". Usuario dijo: " + heard + ". Pendientes: " + list.toString() +
-                    " Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso, segundos), id_borrar (int), respuesta (string).";
+                    " Si el texto es ruido ininteligible o sin orden clara, usa accion responder y respuesta vacia "". Responde SOLO JSON con claves accion (agregar, borrar_todo, borrar_uno, responder), tareas (lista de objetos con texto, aviso, segundos), id_borrar (int), respuesta (string).";
 
                 String base = new String(Base64.decode(URL_B64, Base64.DEFAULT), "UTF-8");
                 HttpURLConnection c = (HttpURLConnection) new URL(base + API_KEY.trim()).openConnection();
@@ -395,10 +395,10 @@ public class MainActivity extends Activity implements RecognitionListener {
     @Override public void onRmsChanged(float r) {}
     @Override public void onBufferReceived(byte[] b) {}
     @Override public void onEndOfSpeech() { isListening = false; }
-    @Override public void onError(int e) { isListening = false; if (!isSpeaking) handler.postDelayed(this::startListen, 200); }
+    @Override public void onError(int e) { isListening = false; if (!isSpeaking && !isPaused) handler.postDelayed(this::startListen, 300); }
     @Override public void onPartialResults(Bundle p) {}
     @Override public void onEvent(int t, Bundle p) {}
-    @Override protected void onResume() { super.onResume(); handler.post(ticker); }
-    @Override protected void onPause() { super.onPause(); handler.removeCallbacks(ticker); }
+    @Override protected void onResume() { super.onResume(); isPaused = false; handler.post(ticker); if (!isSpeaking && !isListening) handler.postDelayed(this::startListen, 300); }
+    @Override protected void onPause() { super.onPause(); isPaused = true; isListening = false; orderMode = false; handler.removeCallbacks(ticker); try { if (recognizer != null) recognizer.cancel(); } catch (Exception ignored) {} }
     @Override protected void onDestroy() { if (recognizer != null) recognizer.destroy(); if (tts != null) tts.shutdown(); super.onDestroy(); }
 }
